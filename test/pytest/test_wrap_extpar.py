@@ -249,7 +249,8 @@ def test_setup_lu_namelist_type_1():
         'ilu_type': 1,
         'raw_data_path': '/path/to/data',
         'l_use_corine': False,
-        'ilookup_table_lu': 1
+        'ilookup_table_lu': 1,
+        'l_terra_urb': False
     }
     expected_namelist = {
         'i_landuse_data':
@@ -281,12 +282,14 @@ def test_setup_lu_namelist_type_1():
     assert setup_lu_namelist(args) == expected_namelist
 
 
-def test_setup_lu_namelist_corine():
+def test_setup_lu_namelist_corine_1():
     args = {
         'ilu_type': 1,
         'raw_data_path': '/path/to/data',
         'l_use_corine': True,
-        'ilookup_table_lu': 1
+        'infill_corine': False,
+        'ilookup_table_lu': 1,
+        'l_terra_urb': False
     }
     expected_namelist = {
         'i_landuse_data': 1,
@@ -304,12 +307,38 @@ def test_setup_lu_namelist_corine():
     assert setup_lu_namelist(args) == expected_namelist
 
 
+def test_setup_lu_namelist_corine_2():
+    args = {
+        'ilu_type': 1,
+        'raw_data_path': '/path/to/data',
+        'l_use_corine': True,
+        'infill_corine': True,
+        'ilookup_table_lu': 1,
+        'l_terra_urb': False
+    }
+    expected_namelist = {
+        'i_landuse_data': 1,
+        'ilookup_table_lu': 1,
+        'raw_data_lu_path': '/path/to/data',
+        'raw_data_glcc_path': '/path/to/data',
+        'lu_buffer_file': 'lu_buffer.nc',
+        'raw_data_glcc_filename': 'GLCC_usgs_class_byte.nc',
+        'glcc_buffer_file': 'glcc_buffer.nc',
+        'ntiles_globcover': 1,
+        'l_terra_urb': ".FALSE.",
+        'l_use_corine': ".TRUE.",
+        'raw_data_lu_filename': "'CORINE_globcover_void_filled.nc'"
+    }
+    assert setup_lu_namelist(args) == expected_namelist
+
+
 def test_setup_lu_namelist_type_2():
     args = {
         'ilu_type': 2,
         'raw_data_path': '/path/to/data',
         'l_use_corine': False,
-        'ilookup_table_lu': 2
+        'ilookup_table_lu': 2,
+        'l_terra_urb': False
     }
     expected_namelist = {
         'i_landuse_data': 2,
@@ -332,7 +361,8 @@ def test_setup_lu_namelist_type_6():
         'ilu_type': 6,
         'raw_data_path': '/path/to/data',
         'l_use_corine': False,
-        'ilookup_table_lu': 1
+        'ilookup_table_lu': 1,
+        'l_terra_urb': True
     }
     expected_namelist = {
         'i_landuse_data': 6,
@@ -356,7 +386,7 @@ def test_setup_aot_namelist_type_1():
         'iaot_type': 1,
         'raw_data_aot_path': '/path/to/data',
         'aot_buffer_file': 'aot_buffer.nc',
-        'raw_data_aot_filename': 'aot_GACP.nc'
+        'raw_data_aot_filename': 'aot_GACP_sea_salt_fixed.nc'
     }
     assert setup_aot_namelist(args) == expected_namelist
 
@@ -390,8 +420,10 @@ def test_setup_runscript_with_urban_cosmo():
         'lurban': True,
         'igrid_type': 2,
         'enable_cdnc': False,
-        'enable_art': True,
-        'enable_edgar': False
+        'enable_art': False,
+        'enable_edgar': False,
+        'enable_gfasclim': False,
+        'lradtopo': False
     }
     expected_runscript = {
         'account':
@@ -417,7 +449,9 @@ def test_setup_runscript_without_urban_icon():
         'igrid_type': 1,
         'enable_cdnc': False,
         'enable_art': False,
-        'enable_edgar': False
+        'enable_edgar': False,
+        'enable_gfasclim': False,
+        'lradtopo': False
     }
     expected_runscript = {
         'account':
@@ -443,7 +477,9 @@ def test_setup_runscript_without_urban_with_edgar_and_cdnc_icon():
         'igrid_type': 1,
         'enable_cdnc': True,
         'enable_art': False,
-        'enable_edgar': True
+        'enable_edgar': True,
+        'enable_gfasclim': False,
+        'lradtopo': False
     }
     expected_runscript = {
         'account':
@@ -463,14 +499,16 @@ def test_setup_runscript_without_urban_with_edgar_and_cdnc_icon():
     assert setup_runscript(args) == expected_runscript
 
 
-def test_setup_runscript_with_art_icon():
+def test_setup_runscript_with_art_and_gfasclim_icon():
     args = {
         'account': 'test_account',
         'lurban': False,
         'igrid_type': 1,
         'enable_cdnc': False,
         'enable_art': True,
-        'enable_edgar': False
+        'enable_edgar': False,
+        'enable_gfasclim': True,
+        'lradtopo': False
     }
     expected_runscript = {
         'account':
@@ -483,10 +521,42 @@ def test_setup_runscript_with_art_icon():
             '"extpar_flake_to_buffer.exe" ', '"extpar_soil_to_buffer.exe" ',
             '"extpar_alb_to_buffer.py" ', '"extpar_ndvi_to_buffer.py" ',
             '"extpar_era_to_buffer.py" ', '"extpar_emiss_to_buffer.py" ',
-            '"extpar_art_to_buffer.py" ', '"extpar_consistency_check.exe" '
+            '"extpar_art_to_buffer.py" ', '"extpar_gfasclim_to_buffer.py" ',
+            '"extpar_consistency_check.exe" '
         ]
     }
     assert setup_runscript(args) == expected_runscript
+
+
+@pytest.mark.parametrize("iradtopo_type, expected", [(1, False), (2, True),
+                                                     (3, True)])
+def test_setup_runscript_radtopo_icon(iradtopo_type, expected):
+    # Python radtopo step (iradtopo_type = 2, 3) must run before the
+    # consistency check. The grid-scale variant (iradtopo_type = 2) must
+    # additionally run after the topo step (requires the topography buffer).
+    # Not inserted for the Fortran algorithm (iradtopo_type = 1)
+    args = {
+        'account': 'test_account',
+        'lurban': False,
+        'igrid_type': 1,
+        'enable_cdnc': False,
+        'enable_art': False,
+        'enable_edgar': False,
+        'enable_gfasclim': False,
+        'lradtopo': True,
+        'iradtopo_type': iradtopo_type
+    }
+    executables = setup_runscript(args)['extpar_executables']
+    radtopo = '"extpar_radtopo_to_buffer.py" '
+    assert (radtopo in executables) == expected
+    if expected:
+        assert executables.count(radtopo) == 1
+        idx_radtopo = executables.index(radtopo)
+        idx_consistency = executables.index('"extpar_consistency_check.exe" ')
+        assert idx_radtopo < idx_consistency
+        if iradtopo_type == 2:
+            idx_topo = executables.index('"extpar_topo_to_buffer.exe" ')
+            assert idx_radtopo > idx_topo
 
 
 def test_compute_aster_tiles_1_1():
@@ -772,8 +842,10 @@ def test_setup_oro_namelist_icon_globe():
         'itopo_type': 1,
         'raw_data_path': '/path/to/raw/data',
         'lradtopo': False,
+        'iradtopo_type': 1,
         'nhori': 24,
-        'radtopo_radius': 40000.0
+        'radtopo_radius': 40000.0,
+        'num_nodes': 7
     }
     lonmax, lonmin, latmax, latmin = 180.0, -180.0, 90.0, -90.0
     expected_namelist = {
@@ -837,8 +909,16 @@ def test_setup_oro_namelist_icon_globe():
         0.0,
         'ifill_valley':
         1,
+        'lradtopo_py':
+        False,
         'lradtopo':
         ".FALSE.",
+        'iradtopo_type':
+        1,
+        'radtopo_buffer_file':
+        'radtopo_buffer.nc',
+        'num_nodes':
+        7,
         'itype_scaling':
         0,
         'max_missing':
@@ -859,8 +939,10 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
         'itopo_type': 3,
         'raw_data_path': '/path/to/raw/data',
         'lradtopo': True,
+        'iradtopo_type': 1,
         'nhori': 24,
-        'radtopo_radius': 60000.0
+        'radtopo_radius': 60000.0,
+        'num_nodes': 7
     }
     lonmax = 30.0
     lonmin = -10.0
@@ -923,8 +1005,16 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
         0.0,
         'ifill_valley':
         1,
+        'lradtopo_py':
+        True,
         'lradtopo':
         ".TRUE.",
+        'iradtopo_type':
+        1,
+        'radtopo_buffer_file':
+        'radtopo_buffer.nc',
+        'num_nodes':
+        7,
         'radius':
         60000.0,
         'nhori':
@@ -952,14 +1042,44 @@ def test_setup_oro_namelist_icon_invalid():
         setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin)
 
 
-def test_setup_cdnc_namelist():
-    args = {'raw_data_path': '/path/to/raw/data'}
+def test_setup_cdnc_namelist_Q06():
+    args = {'icdnc_type': 1, 'raw_data_path': '/path/to/raw/data'}
     expected_namelist = {
+        'icdnc_type': 1,
         'raw_data_cdnc_path': '/path/to/raw/data',
         'cdnc_buffer_file': 'cdnc_buffer.nc',
         'raw_data_cdnc_filename': 'modis_cdnc_climatology_Q06.nc'
     }
     assert setup_cdnc_namelist(args) == expected_namelist
+
+
+def test_setup_cdnc_namelist_G18():
+    args = {'icdnc_type': 2, 'raw_data_path': '/path/to/raw/data'}
+    expected_namelist = {
+        'icdnc_type': 2,
+        'raw_data_cdnc_path': '/path/to/raw/data',
+        'cdnc_buffer_file': 'cdnc_buffer.nc',
+        'raw_data_cdnc_filename': 'modis_cdnc_climatology_G18.nc'
+    }
+    assert setup_cdnc_namelist(args) == expected_namelist
+
+
+def test_setup_cdnc_namelist_BR17():
+    args = {'icdnc_type': 3, 'raw_data_path': '/path/to/raw/data'}
+    expected_namelist = {
+        'icdnc_type': 3,
+        'raw_data_cdnc_path': '/path/to/raw/data',
+        'cdnc_buffer_file': 'cdnc_buffer.nc',
+        'raw_data_cdnc_filename':
+        'modis_cdnc_climatology_BR17_37mu_adjusted.nc'
+    }
+    assert setup_cdnc_namelist(args) == expected_namelist
+
+
+def test_setup_cdnc_namelist_invalid():
+    args = {'icdnc_type': 99, 'raw_data_path': '/path/to/raw/data'}
+    with pytest.raises(ValueError, match='Unknown icdnc_type 99'):
+        setup_cdnc_namelist(args)
 
 
 def test_setup_edgar_namelist():
@@ -985,17 +1105,21 @@ def test_all_placeholders_replaced_cosmo(tmp_dir):
         "ialb_type": 1,
         "isoil_type": 1,
         "itopo_type": 1,
+        "iradtopo_type": 1,
         "it_cl_type": 1,
         "iera_type": 1,
         "iemiss_type": 1,
+        "icdnc_type": 1,
         'ilookup_table_lu': 1,
         "enable_cdnc": False,
         "enable_edgar": False,
         "enable_art": False,
+        "enable_gfasclim": False,
         'tile_mode': 0,
         "use_array_cache": False,
         "nhori": 24,
         "radtopo_radius": 40000.0,
+        "num_nodes": 7,
         'tcorr_lapse_rate': 0.0065,
         'tcorr_offset': 0.0,
         "raw_data_path": '/dummy/raw_data_path',
@@ -1004,6 +1128,7 @@ def test_all_placeholders_replaced_cosmo(tmp_dir):
         "host": 'docker',
         "no_batch_job": True,
         "lurban": False,
+        "l_terra_urb": False,
         "lsgsl": False,
         "lfilter_oro": False,
         "l_use_corine": False,
@@ -1026,17 +1151,21 @@ def test_all_placeholders_replaced_icon(tmp_dir, icon_grid):
         "ialb_type": 1,
         "isoil_type": 1,
         "itopo_type": 1,
+        "iradtopo_type": 1,
         "it_cl_type": 1,
         "iera_type": 1,
         "iemiss_type": 1,
+        "icdnc_type": 1,
         'ilookup_table_lu': 1,
         "enable_cdnc": False,
         "enable_edgar": False,
         "enable_art": False,
+        "enable_gfasclim": False,
         'tile_mode': 1,
         "use_array_cache": False,
         "nhori": 24,
         "radtopo_radius": 40000.0,
+        "num_nodes": 7,
         'tcorr_lapse_rate': 0.0065,
         'tcorr_offset': 0.0,
         "raw_data_path": '/dummy/raw_data_path',
@@ -1045,6 +1174,7 @@ def test_all_placeholders_replaced_icon(tmp_dir, icon_grid):
         "host": 'docker',
         "no_batch_job": True,
         "lurban": False,
+        "l_terra_urb": False,
         "lsgsl": False,
         "lfilter_oro": False,
         "l_use_corine": False,

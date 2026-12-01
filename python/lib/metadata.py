@@ -23,6 +23,11 @@ it contains:
 
     -Parent: EdgarMeta   -> Child: EdgarOC, EdgarSO2, EdgarNOx, EdgarNH3
 
+    -Parent: GfasClimMeta-> Child: GfasClimBC, GfasClimOC, GfasClimSO2
+
+    -Parent: Radtopo     -> Child: Horizon, ShadowAngle, SkyviewFactor,
+                                   ShortwaveCorrection, TerrainNormal
+
 Meta-Data that is shared amongs all fields of an Extpar class is defined in
 the parent class, for example CoordsMeta 
 Meta-Data that is only valid for one specific field is defined 
@@ -252,6 +257,50 @@ class EdgarNH3(EdgarMeta):
 
 #--------------------------------------------------------------------------
 #--------------------------------------------------------------------------
+# GFAS Climatology
+# ->GfasClimBC
+# ->GfasClimOC
+# ->GfasClimSO2
+
+
+class GfasClimMeta:
+
+    def __init__(self):
+        self.type = np.float32
+        self.units = 'kg m-2 s-1'
+        self.standard = '_'
+        self.short = '_'
+
+
+class GfasClimBC(GfasClimMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.dim = {0: 'season', 1: 'je', 2: 'ie'}
+        self.name = 'bcfire'
+        self.long = 'Climatology of seasonal emissions of black carbon by wildfires. Based on Global Fire Assimilation System (GFAS) data for the years 2015-2024 created by Copernicus Atmosphere Monitoring Service (CAMS).'
+
+
+class GfasClimOC(GfasClimMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.dim = {0: 'season', 1: 'je', 2: 'ie'}
+        self.name = 'ocfire'
+        self.long = 'Climatology of seasonal emissions of organic carbon by wildfires. Based on Global Fire Assimilation System (GFAS) data for the years 2015-2024 created by Copernicus Atmosphere Monitoring Service (CAMS).'
+
+
+class GfasClimSO2(GfasClimMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.dim = {0: 'season', 1: 'je', 2: 'ie'}
+        self.name = 'so2fire'
+        self.long = 'Climatology of seasonal emissions of sulfur dioxide by wildfires. Based on Global Fire Assimilation System (GFAS) data for the years 2015-2024 created by Copernicus Atmosphere Monitoring Service (CAMS).'
+
+
+#--------------------------------------------------------------------------
+#--------------------------------------------------------------------------
 # cdnc
 
 
@@ -264,13 +313,31 @@ class CdncMeta:
         self.short = '_'
 
 
-class Cdnc(CdncMeta):
+class CdncQ06(CdncMeta):
 
     def __init__(self):
         super().__init__()
         self.dim = {0: 'time', 1: 'ke', 2: 'je', 3: 'ie'}
         self.name = 'cdnc'
-        self.long = 'cloud droplet number density (characteristic value for atmospheric column). Source: National Aeronautics and Space Administration (NASA). MODerate resolution Imaging Spectroradiometer (MODIS), https://modis.gsfc.nasa.gov/data/'
+        self.long = 'cloud droplet number density (characteristic value for atmospheric column). Source: National Aeronautics and Space Administration (NASA). MODerate resolution Imaging Spectroradiometer (MODIS) Q06, https://modis.gsfc.nasa.gov/data/'
+
+
+class CdncG18(CdncMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.dim = {0: 'time', 1: 'ke', 2: 'je', 3: 'ie'}
+        self.name = 'cdnc'
+        self.long = 'cloud droplet number density (characteristic value for atmospheric column). Source: National Aeronautics and Space Administration (NASA). MODerate resolution Imaging Spectroradiometer (MODIS) G18, https://modis.gsfc.nasa.gov/data/'
+
+
+class CdncBR17(CdncMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.dim = {0: 'time', 1: 'ke', 2: 'je', 3: 'ie'}
+        self.name = 'cdnc'
+        self.long = 'cloud droplet number density (characteristic value for atmospheric column). Source: National Aeronautics and Space Administration (NASA). MODerate resolution Imaging Spectroradiometer (MODIS) BR17, https://modis.gsfc.nasa.gov/data/'
 
 
 #--------------------------------------------------------------------------
@@ -721,3 +788,76 @@ class ART_udef(ArtMeta):
         self.standard = self.name + '.st'
         self.long = 'Fraction of Undefined or Water'
         self.short = self.name + '.sh'
+
+
+#--------------------------------------------------------------------------
+#--------------------------------------------------------------------------
+# RADTOPO
+# ->Horizon
+# ->ShadowAngle
+# ->SkyviewFactor
+# ->ShortwaveCorrection
+# ->TerrainNormal
+
+
+class RadtopoMeta:
+
+    def __init__(self):
+        self.type = np.float32
+
+
+class Horizon(RadtopoMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.name = 'HORIZON'
+        self.dim = {0: 'nhori', 1: 'ke', 2: 'je', 3: 'ie'}
+        self.long = 'horizon angle - topography'
+        self.units = 'deg'
+
+
+class ShadowAngle(RadtopoMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.name = 'SHADOW_ANGLE'
+        self.dim = {0: 'nang', 1: 'ke', 2: 'je', 3: 'ie'}
+        self.long = ('elevation angles (complete shadow, full illumination, '
+                     'half shadow) for subgrid shadow casting')
+        self.units = 'deg'
+
+
+class SkyviewFactor(RadtopoMeta):
+
+    def __init__(self, scaling):
+        super().__init__()
+        self.name = 'SKYVIEW'
+        self.dim = {0: 'ke', 1: 'je', 2: 'ie'}
+        if scaling == 0:
+            self.long = 'geometric sky-view factor'
+        elif scaling == 1:
+            self.long = 'geometric sky-view factor scaled with sinus(horizon)'
+        else:
+            self.long = 'geometric sky-view factor scaled with sinus(horizon)**2'
+        self.units = '-'
+
+
+class ShortwaveCorrection(RadtopoMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.name = 'SWDIR_COR'
+        self.dim = {0: 'nelem', 1: 'ke', 2: 'je', 3: 'ie'}
+        self.long = 'correction factor for direct shortwave radiation'
+        self.units = '-'
+
+
+class TerrainNormal(RadtopoMeta):
+
+    def __init__(self):
+        super().__init__()
+        self.name = 'TERRAIN_NORMAL'
+        self.dim = {0: 'comp', 1: 'ke', 2: 'je', 3: 'ie'}
+        self.long = ('terrain normal averaged over subgrid cells '
+                     '(not normalised)')
+        self.units = '-'

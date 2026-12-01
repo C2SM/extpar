@@ -35,8 +35,11 @@ in the paragraph *Data processing* of each Python module.
 
 The namelist `namelist.py` contains the Python dictionaries
 `input_alb`, `input_tclim`, `input_emiss`, `input_ndvi`,
-`input_ahf`, `input_isa`, `input_art`, `input_aot` and `input_edgar`. These dictionaries
-replace their corresponding Fortran namelist files `INPUT_`.
+`input_ahf`, `input_isa`, `input_art`, `input_aot`, `input_cdnc`,
+`input_edgar`, `input_gfasclim`, `input_oro` and `input_radtopo`.
+These dictionaries replace their corresponding Fortran  namelist files
+`INPUT_`, except for `input_oro` and `input_radtopo`, which exist
+alongside their Fortran counterpart `INPUT_ORO` and `INPUT_RADTOPO`.
 
 `input_alb` provides information about the albedo data type and the
 paths and filenames of the input/output data.
@@ -48,29 +51,39 @@ or fine) as well as the paths and filenames of the input/output data.
 data (full range or long-wave) and the filename and paths of the
 input/output data.
 
-`input_ndvi` only provides information about the the path and the
+`input_ndvi` only provides information about the path and the
 filenames of the input/output data.
 
-`input_era` only provides information about the the path and the
+`input_era` only provides information about the path and the
 filenames of the input/output data.
 
-`input_isa` contains a switch determine the type of ISA data and
-provides information about the the path and the filenames of the
+`input_isa` contains a switch to determine the type of ISA data and
+provides information about the path and the filenames of the
 input/output data.
 
-`input_ahf` contains a switch determine the type of AHF data and
-provides information about the the path and the filenames of the
+`input_ahf` contains a switch to determine the type of AHF data and
+provides information about the path and the filenames of the
 input/output data.
 
-`input_edgar` only provides information about the the path and the
+`input_cdnc` contains a switch to determine the type of CDNC data and
+provides information about the path and the filenames of the
+input/output data.
+
+`input_edgar` only provides information about the path and the
+filenames of the input/output data.
+
+`input_gfasclim` only provides information about the path and the
 filenames of the input/output data.
 
 `input_aot` contains a switch to select the type of AOT data and
 provides information about the path and the filenames of the input/output
 data.
 
-`input_art` only provides information about the the path and the
+`input_art` only provides information about the path and the
 filenames of the input/output data.
+
+`input_radtopo` contains switches for the radiation-topography correction
+scheme.
 
 ## extpar_alb_to_buffer
 -----------------------
@@ -266,8 +279,10 @@ the names of the buffer. No other parameters can be set.
 
 #### Data processing
 
-The remapping to the target grid uses the *first order conservative*
-interpolation. After the remapping with CDO the field *W_SNOW* is
+*Bilinear interpolation* is used when the target grid has a finer spatial
+resolution than the source grid. Conversely, *first order conservative*
+remapping is used when the target grid has a coarser spatial
+resolution. After the remapping with CDO the field *W_SNOW* is
 scaled by a factor 1000. No other processing steps take place.
 
 ### Used namelist files and data in-/output:
@@ -375,6 +390,32 @@ interpolation. No other processing steps take place.
 -   Output: buffer file with EDGAR data (input_edgar:
     edgar_buffer_file)
 
+## extpar_gfasclim_to_buffer
+
+### Short description of the subprogram *extpar_gfasclim_to_buffer*
+
+The executable *extpar_gfasclim_to_buffer* allows the interpolation of
+global emission data for black carbon, organic carbon and sulfur dioxide
+originating from wildfires needed for the 2D-Aerosol in ICON to the target grid.
+
+The namelist contains only the path to the raw data, the raw data file
+name and the name of the buffer file.
+
+The remapping to the target grid uses the *first order conservative*
+interpolation. No other processing steps take place.
+
+### Used namelist files and data in-/output:
+
+-   namelists files: namelist.py (dict: input_gfasclim), INPUT_grid_org,
+    INPUT_ICON_GRID
+
+-   generate namelist: INPUT_gfasclim
+
+-   data input: gfasclim2015-2024.nc
+
+-   Output: buffer file with GFASCLIM data (input_gfasclim:
+    gfasclim_buffer_file)
+
 ## extpar_cdnc_to_buffer
 
 ### Short description of the subprogram *extpar_cdnc_to_buffer*
@@ -383,8 +424,10 @@ The executable *extpar_cdnc_to_buffer* allows the interpolation of
 climatology data for cloud droplet number needed for the Cloud-Aerosol
 in ICON to the target grid.
 
-The namelist contains only the path to the raw data, the raw data file
-names and the name of the buffer file.
+The namelist contains the path to the raw data, the raw data file
+names and the name of the buffer file. The integer switch (*icdnc_type*) informs
+EXTPAR about which of the 3 available datasets has been chosen: 1 (MODIS Q06),
+2 (MODIS G18), 3 (MODIS BR17).
 
 The remapping to the target grid uses the *first order conservative*
 interpolation. No other processing steps take place.
@@ -396,7 +439,9 @@ interpolation. No other processing steps take place.
 
 -   generate namelist: INPUT_cdnc
 
--   data input: cdnc_climatology_Q06.nc
+-   data input: modis_cdnc_climatology_Q06.nc (icdnc_type=1),
+    modis_cdnc_climatology_G18.nc (icdnc_type=2),
+    modis_cdnc_climatology_BR17_37mu_adjusted.nc (icdnc_type=3)
 
 -   Output: buffer file with cloud droplet number data (input_cdnc:
     cdnc_buffer_file)
@@ -438,7 +483,7 @@ AeroCom            | 1 x 1 degree
 
 -   generate namelist: INPUT_AOT
 
--   data input: aot_GACP.nc( iaot_type=1),
+-   data input: aot_GACP_sea_salt_fixed.nc (iaot_type=1),
     aod_AeroCom1.nc (iaot_type=2)
 
 -   Output: buffer file with ISA data (input_aot: aot_buffer_file)
@@ -477,6 +522,22 @@ application in ICON-ART simulations.
 
 -   Output: buffer file with fraction of soil type classes
     (art_buffer_file)
+
+## extpar_radtopo_to_buffer
+
+### Short description
+
+This program computes radiation-topography parameters on both a grid- and subgrid-scale. The grid-scale
+scheme is a complement to the existing Fortran routine. The advantage of this scheme is (I) better accuracy and (II) a substantially lower run time (particularly for ICON resolutions at the hectometer / LES scales). The subgrid-scale scheme accounts for the effect of topography on direct surface shortwave radiation (topographic shading and slope effect) on the scale of the input DEM.
+
+### Used namelist files and data in-/output
+
+-   namelists files: INPUT_grid_org, INPUT_ICON_GRID, namelist.py
+
+-   data input: oro_buffer.nc (grid-scale scheme) or raw input topography data sets (subgrid-scale scheme)
+
+-   Output: buffer file with radiation topography parameters
+    (radtopo_buffer_file)
 
 
 [^1]: [https://svn-ccsm-inputdata.cgd.ucar.edu/trunk/inputdata/lnd/clm2/rawdata/mksrf_soilcol.081008.nc :material-open-in-new:](https://svn-ccsm-inputdata.cgd.ucar.edu/trunk/inputdata/lnd/clm2/rawdata/mksrf_soilcol.081008.nc){:target="_blank"}

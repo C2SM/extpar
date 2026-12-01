@@ -72,6 +72,9 @@ class CosmoGrid:
 
         self.lats, self.lons = self.latlon_cosmo_to_latlon_regular()
 
+        self.resolution = (
+            (2.0 * np.pi * 6371.229) / 360.0 * self.dlon)  # [km]
+
     def create_grid_description(self, name):
         '''
         write grid description required for cdo
@@ -213,7 +216,7 @@ class CosmoGrid:
 
         return phi
 
-    def cdo_sellonlat(self):
+    def cdo_sellonlat(self, dlon=1.0, dlat=1.0):
         '''
         create the string for the cdo option "-sellonlatbox"
 
@@ -223,11 +226,11 @@ class CosmoGrid:
         '''
 
         extent = {}
-        extent['maxlon'] = min(math.ceil(np.amax(self.lons) + 1), 180.0)
-        extent['minlon'] = max(math.floor(np.amin(self.lons) - 1), -180.0)
+        extent['maxlon'] = min(math.ceil(np.amax(self.lons) + dlon), 180.0)
+        extent['minlon'] = max(math.floor(np.amin(self.lons) - dlon), -180.0)
 
-        extent['maxlat'] = min(math.ceil(np.amax(self.lats) + 1), 90.0)
-        extent['minlat'] = max(math.floor(np.amin(self.lats) - 1), -90.0)
+        extent['maxlat'] = min(math.ceil(np.amax(self.lats) + dlat), 90.0)
+        extent['minlat'] = max(math.floor(np.amin(self.lats) - dlat), -90.0)
 
         cdo_selbox = ('-sellonlatbox,'
                       f"{extent['minlon']},"
@@ -260,7 +263,20 @@ class IconGrid:
         self.lons = np.rad2deg(self.grid.variables["clon"][:])
         self.lats = np.rad2deg(self.grid.variables["clat"][:])
 
-    def cdo_sellonlat(self):
+        self.vlons = np.rad2deg(self.grid.variables["vlon"][:])
+        self.vlats = np.rad2deg(self.grid.variables["vlat"][:])
+
+        self.resolution = (6371.229 * np.sqrt(np.pi / 5.0) /
+                           (self.grid.grid_root * 2**self.grid.grid_level)
+                           )  # [km]
+        if "global_grid" in self.grid.ncattrs():
+            self.global_grid = bool(self.grid.global_grid)
+        else:
+            n_cells = self.grid.dimensions["cell"].size
+            self.global_grid = (n_cells == 20 * self.grid.grid_root**2 *
+                                4**self.grid.grid_level)
+
+    def cdo_sellonlat(self, dlon=1.0, dlat=1.0):
         '''
         create the string for the cdo option "-sellonlatbox"
 
@@ -270,11 +286,11 @@ class IconGrid:
         '''
 
         extent = {}
-        extent['maxlon'] = min(math.ceil(np.amax(self.lons) + 1), 180.0)
-        extent['minlon'] = max(math.floor(np.amin(self.lons) - 1), -180.0)
+        extent['maxlon'] = min(math.ceil(np.amax(self.lons) + dlon), 180.0)
+        extent['minlon'] = max(math.floor(np.amin(self.lons) - dlon), -180.0)
 
-        extent['maxlat'] = min(math.ceil(np.amax(self.lats) + 1), 90.0)
-        extent['minlat'] = max(math.floor(np.amin(self.lats) - 1), -90.0)
+        extent['maxlat'] = min(math.ceil(np.amax(self.lats) + dlat), 90.0)
+        extent['minlat'] = max(math.floor(np.amin(self.lats) - dlat), -90.0)
 
         cdo_selbox = ('-sellonlatbox,'
                       f"{extent['minlon']},"

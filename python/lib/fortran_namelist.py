@@ -196,14 +196,25 @@ class InputEdgar:
         self.variables = {'&edgar_io_extpar': {'edgar_buffer_file'}}
 
 
+class InputGfasClim:
+    '''
+    define structure of  namelist "INPUT_GFASCLIM"
+    '''
+
+    def __init__(self):
+
+        self.variables = {'&gfasclim_io_extpar': {'gfasclim_buffer_file'}}
+
+
 class InputCdnc:
     '''
     define structure of  namelist "INPUT_CDNC"
     '''
 
     def __init__(self):
+        self.variables = {'&cdnc_raw_data': {'icdnc_type'}}
 
-        self.variables = ({'&cdnc_io_extpar': {'cdnc_buffer_file'}})
+        self.variables.update({'&cdnc_io_extpar': {'cdnc_buffer_file'}})
 
 
 class InputEmiss:

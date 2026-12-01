@@ -103,11 +103,13 @@ MODULE mo_topo_data
        &    ntiles_row,               &
        &    ntiles_column,            &
        &    lradtopo,                 &
+       &    iradtopo_type,            &
        &    nhori,                    &
        &    radius,                   &
        &    min_circ_cov,             &
        &    max_missing,              &
        &    itype_scaling,            &
+       &    radtopo_buffer_file,      &
        &    deallocate_topo_fields
 
   SAVE
@@ -127,6 +129,7 @@ MODULE mo_topo_data
        &                           itopo_type, &
        &                           ntiles_row, &
        &                           ntiles_column, &
+       &                           iradtopo_type, &
        &                           nhori, &
        &                           radius, &
        &                           min_circ_cov, &
@@ -165,6 +168,9 @@ MODULE mo_topo_data
   LOGICAL                       :: lradtopo
 
   CHARACTER(LEN=80)             :: varname
+
+  CHARACTER(LEN=1024)           :: radtopo_buffer_file !< name of buffer file with horizon/skyview
+                                                       !< computed outside of this program
 
 
   CONTAINS
@@ -263,16 +269,16 @@ MODULE mo_topo_data
    SELECT CASE (itopo_type)
      CASE(topo_aster)                                         ! ASTER topography: 240 tiles
        CALL logging%info('ASTER is used as topography')
-       half_gridp = 1./(3600.*2.)                             ! half a ASTER grid cell [degrees]
+       half_gridp = 1./(3600._wp*2._wp)                       ! half a ASTER grid cell [deg]
      CASE (topo_gl)                                           ! GLOBE topography: 16 tiles
        CALL logging%info('GLOBE is used as topography')
-       half_gridp = 1./(120.*2.)                              ! half a GLOBE grid cell [degrees]
+       half_gridp = 1./(120._wp*2._wp)                        ! half a GLOBE grid cell [deg]
      CASE(topo_merit)                                         ! MERIT topography: 60 tiles
        CALL logging%info('MERIT is used as topography')
-       half_gridp = 1./(1200.*2.)                             ! half a MERIT grid cell [degrees]
+       half_gridp = 1./(1200._wp*2._wp)                       ! half a MERIT grid cell [deg]
      CASE(topo_copernicus)                                    ! Copernicus topography: 324 tiles
        CALL logging%info('COPERNICUS is used as topography')
-       half_gridp = 1./(3600.*2.)                             ! half a Copernicus grid cell [degrees]
+       half_gridp = 1./(3600._wp*2._wp)                       ! half a Copernicus grid cell [deg]
    END SELECT
 
    DO i = 1,ntiles
@@ -296,15 +302,15 @@ MODULE mo_topo_data
      SELECT CASE (itopo_type)
        ! compute domain extent of tiles (coordinates refer to domain edges) from pixel center coordinates
        CASE(topo_aster, topo_gl) ! edges of raw data tiles align with integer coordinates
-         tiles_lon_min(i) = REAL(NINT(tiles_lon_min(i) - half_gridp))
-         tiles_lon_max(i) = REAL(NINT(tiles_lon_max(i) + half_gridp))
-         tiles_lat_min(i) = REAL(NINT(tiles_lat_min(i) - half_gridp))
-         tiles_lat_max(i) = REAL(NINT(tiles_lat_max(i) + half_gridp))
+         tiles_lon_min(i) = REAL(NINT(tiles_lon_min(i) - half_gridp), wp)
+         tiles_lon_max(i) = REAL(NINT(tiles_lon_max(i) + half_gridp), wp)
+         tiles_lat_min(i) = REAL(NINT(tiles_lat_min(i) - half_gridp), wp)
+         tiles_lat_max(i) = REAL(NINT(tiles_lat_max(i) + half_gridp), wp)
        CASE(topo_merit, topo_copernicus) ! edges of raw data tiles do not align with integer coordinates
-         tiles_lon_min(i) = REAL(tiles_lon_min(i) - half_gridp)
-         tiles_lon_max(i) = REAL(tiles_lon_max(i) + half_gridp)
-         tiles_lat_min(i) = REAL(tiles_lat_min(i) - half_gridp)
-         tiles_lat_max(i) = REAL(tiles_lat_max(i) + half_gridp)
+         tiles_lon_min(i) = tiles_lon_min(i) - half_gridp
+         tiles_lon_max(i) = tiles_lon_max(i) + half_gridp
+         tiles_lat_min(i) = tiles_lat_min(i) - half_gridp
+         tiles_lat_max(i) = tiles_lat_max(i) + half_gridp
      END SELECT
    END DO
 

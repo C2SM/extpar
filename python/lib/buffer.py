@@ -64,6 +64,59 @@ def add_dimension_aerosols(buffer):
     return buffer
 
 
+def add_dimension_season(buffer):
+    '''
+    add 4 seasons as dimension to netCDF
+    '''
+
+    buffer.createDimension('season', None)
+    buffer.createVariable('season', np.int32, ('season', ))
+    season_var = buffer.variables["season"]
+    season_var.description = "0: DJF, 1: MAM, 2: JJA, 3: SON"
+
+    return buffer
+
+
+def add_dimension_azimuth(buffer):
+    '''
+    add azimuth for terrain horizon as dimension to netCDF
+    '''
+
+    buffer.createDimension('nhori', None)
+
+    return buffer
+
+
+def add_dimension_shadow_angle(buffer):
+    '''
+    add azimuth for sub-grid shadow angles as dimension to netCDF
+    '''
+
+    buffer.createDimension('nang', None)
+
+    return buffer
+
+
+def add_dimension_element(buffer):
+    '''
+    add element for direct shortwave correction factor as dimension to netCDF
+    '''
+
+    buffer.createDimension('nelem', None)
+
+    return buffer
+
+
+def add_dimension_vector_component(buffer):
+    '''
+    add vector components for terrain normal as dimension to netCDF
+    '''
+
+    buffer.createDimension('comp', 3)
+
+    return buffer
+
+
 def open_netcdf(buffer_name):
     '''
     open netcdf with buffer_name

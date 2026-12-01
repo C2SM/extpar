@@ -70,31 +70,42 @@ def main():
     ialb_type = config.get('ialb_type')
     isoil_type = config.get('isoil_type')
     itopo_type = config.get('itopo_type')
+    iradtopo_type = config.get('iradtopo_type', 1)
     it_cl_type = config.get('it_cl_type')
     iera_type = config.get('iera_type')
     iemiss_type = config.get('iemiss_type')
+    icdnc_type = config.get('icdnc_type', 1)
     ilookup_table_lu = config.get('ilookup_table_lu')
     enable_cdnc = config.get('enable_cdnc', False)
     enable_edgar = config.get('enable_edgar', False)
     enable_art = config.get('enable_art', False)
+    enable_gfasclim = config.get('enable_gfasclim', False)
     use_array_cache = config.get('use_array_cache', False)
     lsgsl = config.get('lsgsl', False)
     lfilter_oro = config.get('lfilter_oro', False)
     lurban = config.get('lurban', False)
+    l_terra_urb = config.get('l_terra_urb', False)
     l_use_corine = config.get('l_use_corine', False)
+    infill_corine = config.get('infill_corine', False)
     lradtopo = config.get('lradtopo', False)
     nhori = config.get('nhori', 24)
     radtopo_radius = config.get('radtopo_radius', 40000.0)
+    max_missing = config.get('max_missing', 0.95)
+    min_circ_cov = config.get('min_circ_cov', 1)
+    itype_scaling = config.get('itype_scaling', 0)
+    num_nodes = config.get('num_nodes', 7)
     tcorr_lapse_rate = config.get('tcorr_lapse_rate', 0.0065)
     tcorr_offset = config.get('tcorr_offset', 0.0)
 
     generate_external_parameters(
         igrid_type, args.input_grid, iaot_type, ilu_type, ialb_type,
-        isoil_type, itopo_type, it_cl_type, iera_type, iemiss_type,
-        ilookup_table_lu, enable_cdnc, enable_edgar, enable_art,
-        use_array_cache, nhori, radtopo_radius, tcorr_lapse_rate, tcorr_offset,
-        args.raw_data_path, args.run_dir, args.account, args.host,
-        args.no_batch_job, lurban, lsgsl, lfilter_oro, l_use_corine, lradtopo)
+        isoil_type, itopo_type, iradtopo_type, it_cl_type, iera_type,
+        iemiss_type, icdnc_type, ilookup_table_lu, enable_cdnc, enable_edgar,
+        enable_art, enable_gfasclim, use_array_cache, nhori, radtopo_radius,
+        max_missing, min_circ_cov, itype_scaling, num_nodes, tcorr_lapse_rate,
+        tcorr_offset, args.raw_data_path, args.run_dir, args.account,
+        args.host, args.no_batch_job, lurban, l_terra_urb, lsgsl, lfilter_oro,
+        l_use_corine, infill_corine, lradtopo)
 
 
 def generate_external_parameters(igrid_type,
@@ -104,16 +115,23 @@ def generate_external_parameters(igrid_type,
                                  ialb_type,
                                  isoil_type,
                                  itopo_type,
+                                 iradtopo_type,
                                  it_cl_type,
                                  iera_type,
                                  iemiss_type,
+                                 icdnc_type,
                                  ilookup_table_lu,
                                  enable_cdnc,
                                  enable_edgar,
                                  enable_art,
+                                 enable_gfasclim,
                                  use_array_cache,
                                  nhori,
                                  radtopo_radius,
+                                 max_missing,
+                                 min_circ_cov,
+                                 itype_scaling,
+                                 num_nodes,
                                  tcorr_lapse_rate,
                                  tcorr_offset,
                                  raw_data_path,
@@ -122,9 +140,11 @@ def generate_external_parameters(igrid_type,
                                  host,
                                  no_batch_job=False,
                                  lurban=False,
+                                 l_terra_urb=False,
                                  lsgsl=False,
                                  lfilter_oro=False,
                                  l_use_corine=False,
+                                 infill_corine=False,
                                  lradtopo=False):
 
     # initialize logger
@@ -143,23 +163,32 @@ def generate_external_parameters(igrid_type,
         'ialb_type': ialb_type,
         'isoil_type': isoil_type,
         'itopo_type': itopo_type,
+        'iradtopo_type': iradtopo_type,
         'it_cl_type': it_cl_type,
         'iera_type': iera_type,
         'iemiss_type': iemiss_type,
+        'icdnc_type': icdnc_type,
         'ilookup_table_lu': ilookup_table_lu,
         'enable_cdnc': enable_cdnc,
         'enable_edgar': enable_edgar,
         'enable_art': enable_art,
+        'enable_gfasclim': enable_gfasclim,
         'use_array_cache': use_array_cache,
         'l_use_corine': l_use_corine,
+        'infill_corine': infill_corine,
         'lradtopo': lradtopo,
         'nhori': nhori,
         'radtopo_radius': radtopo_radius,
+        'max_missing': max_missing,
+        'min_circ_cov': min_circ_cov,
+        'itype_scaling': itype_scaling,
+        'num_nodes': num_nodes,
         'tcorr_lapse_rate': tcorr_lapse_rate,
         'tcorr_offset': tcorr_offset,
         'lsgsl': lsgsl,
         'lfilter_oro': lfilter_oro,
         'lurban': lurban,
+        'l_terra_urb': l_terra_urb,
         'raw_data_path': raw_data_path,
         'run_dir': run_dir,
         'account': account,
@@ -300,6 +329,11 @@ def setup_oro_namelist_cosmo(args):
     namelist['raw_data_orography_path'] = args['raw_data_path']
 
     if args['lradtopo']:
+        if args['iradtopo_type'] != 1:
+            logging.error('iradtopo_type > 1 is only supported for ICON grids')
+            raise ValueError(
+                'iradtopo_type > 1 is only supported for ICON grids')
+
         tg_ext = extend_cosmo_grid_for_radtopo(args["run_dir"], tg)
         tg_for_extent = tg_ext
     else:
@@ -379,10 +413,14 @@ def setup_oro_namelist_cosmo(args):
 
     # &radtopo
     namelist['nhori'] = args['nhori']
+    namelist['lradtopo_py'] = bool(args['lradtopo'])
     if args['lradtopo']:
         namelist['lradtopo'] = ".TRUE."
     else:
         namelist['lradtopo'] = ".FALSE."
+    namelist['iradtopo_type'] = args['iradtopo_type']
+    namelist['radtopo_buffer_file'] = 'radtopo_buffer.nc'
+    namelist['num_nodes'] = args['num_nodes']
 
     # not relevant for COSMO grid, but required for namelist
     namelist['max_missing'] = 0.95
@@ -475,17 +513,21 @@ def setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin):
     namelist['raw_data_sgsl_path'] = args['raw_data_path']
 
     # &radtopo
+    namelist['lradtopo_py'] = bool(args['lradtopo'])
     if args['lradtopo']:
         namelist['lradtopo'] = ".TRUE."
     else:
         namelist['lradtopo'] = ".FALSE."
+    namelist['iradtopo_type'] = args['iradtopo_type']
+    namelist['radtopo_buffer_file'] = 'radtopo_buffer.nc'
+    namelist['num_nodes'] = args['num_nodes']
 
     # only relevant if lradtopo=.TRUE., but needed for namelist
     namelist['nhori'] = args['nhori']
-    namelist['max_missing'] = 0.95
-    namelist['min_circ_cov'] = 1
+    namelist['max_missing'] = args.get('max_missing', 0.95)
+    namelist['min_circ_cov'] = args.get('min_circ_cov', 1)
     namelist['radius'] = args['radtopo_radius']
-    namelist['itype_scaling'] = 0
+    namelist['itype_scaling'] = args.get('itype_scaling', 0)
 
     return namelist
 
@@ -508,7 +550,11 @@ def setup_lu_namelist(args):
     namelist['raw_data_glcc_filename'] = 'GLCC_usgs_class_byte.nc'
     namelist['glcc_buffer_file'] = 'glcc_buffer.nc'
     namelist['ntiles_globcover'] = 6
-    namelist['l_terra_urb'] = ".FALSE."
+
+    if args['l_terra_urb'] and args['ilu_type'] == 6:
+        namelist['l_terra_urb'] = ".TRUE."
+    else:
+        namelist['l_terra_urb'] = ".FALSE."
 
     if args['l_use_corine']:
         namelist['l_use_corine'] = ".TRUE."
@@ -517,7 +563,11 @@ def setup_lu_namelist(args):
 
     if args['ilu_type'] == 1:
         if args['l_use_corine']:
-            namelist['raw_data_lu_filename'] = "'CORINE_globcover.nc'"
+            if args['infill_corine']:
+                namelist[
+                    'raw_data_lu_filename'] = "'CORINE_globcover_void_filled.nc'"
+            else:
+                namelist['raw_data_lu_filename'] = "'CORINE_globcover.nc'"
             namelist['ntiles_globcover'] = 1
         else:
             namelist['raw_data_lu_filename'] = [
@@ -529,7 +579,6 @@ def setup_lu_namelist(args):
     elif args['ilu_type'] == 6:
         # we need "" padding for correct replacement in Fortran namelist
         namelist['raw_data_lu_filename'] = "'ECOCLIMAP_SG.nc'"
-        namelist['l_terra_urb'] = ".TRUE."
     else:
         logging.error(f'Unknown ilu_type {args["ilu_type"]}')
         raise ValueError(f'Unknown ilu_type {args["ilu_type"]}')
@@ -543,7 +592,7 @@ def setup_aot_namelist(args):
     namelist['raw_data_aot_path'] = args['raw_data_path']
     namelist['aot_buffer_file'] = 'aot_buffer.nc'
     if args['iaot_type'] == 1:
-        namelist['raw_data_aot_filename'] = 'aot_GACP.nc'
+        namelist['raw_data_aot_filename'] = 'aot_GACP_sea_salt_fixed.nc'
     elif args['iaot_type'] == 2:
         namelist['raw_data_aot_filename'] = 'aod_AeroCom1.nc'
     else:
@@ -717,10 +766,21 @@ def setup_urban_namelist(args):
 
 def setup_cdnc_namelist(args):
     namelist = {}
+    icdnc_type = args['icdnc_type']
 
+    namelist['icdnc_type'] = icdnc_type
     namelist['raw_data_cdnc_path'] = args['raw_data_path']
     namelist['cdnc_buffer_file'] = 'cdnc_buffer.nc'
-    namelist['raw_data_cdnc_filename'] = 'modis_cdnc_climatology_Q06.nc'
+    if icdnc_type == 1:
+        namelist['raw_data_cdnc_filename'] = 'modis_cdnc_climatology_Q06.nc'
+    elif icdnc_type == 2:
+        namelist['raw_data_cdnc_filename'] = 'modis_cdnc_climatology_G18.nc'
+    elif icdnc_type == 3:
+        namelist[
+            'raw_data_cdnc_filename'] = 'modis_cdnc_climatology_BR17_37mu_adjusted.nc'
+    else:
+        logging.error(f'Unknown icdnc_type {args["icdnc_type"]}')
+        raise ValueError(f'Unknown icdnc_type {args["icdnc_type"]}')
 
     return namelist
 
@@ -740,6 +800,16 @@ def setup_edgar_namelist(args):
     namelist[
         'raw_data_edgar_filename_nh3'] = 'v8.1_FT2022_AP_NH3_2022_TOTALS_flx.nc'
     namelist['edgar_buffer_file'] = 'edgar_buffer.nc'
+
+    return namelist
+
+
+def setup_gfasclim_namelist(args):
+    namelist = {}
+
+    namelist['raw_data_gfasclim_path'] = args['raw_data_path']
+    namelist['raw_data_gfasclim_filename'] = 'gfasclim2015-2024.nc'
+    namelist['gfasclim_buffer_file'] = 'gfasclim_buffer.nc'
 
     return namelist
 
@@ -783,6 +853,7 @@ def setup_namelist(args) -> dict:
     namelist.update(setup_emiss_namelist(args))
     namelist.update(setup_cdnc_namelist(args))
     namelist.update(setup_edgar_namelist(args))
+    namelist.update(setup_gfasclim_namelist(args))
     namelist.update(setup_art_namelist(args))
     namelist.update(setup_check_namelist(args))
 
@@ -796,7 +867,15 @@ def setup_runscript(args):
     runscript['pythonpath'] = os.path.join(os.getcwd(), 'lib')
 
     executables = [
-        '"extpar_landuse_to_buffer.exe" ', '"extpar_topo_to_buffer.exe" ',
+        '"extpar_landuse_to_buffer.exe" ',
+        '"extpar_topo_to_buffer.exe" ',
+    ]
+
+    if args['lradtopo'] and args['iradtopo_type'] != 1:
+        # runs after topo (needs its buffer for iradtopo_type = 2)
+        executables.append('"extpar_radtopo_to_buffer.py" ')
+
+    executables += [
         '"extpar_cru_to_buffer.py" ', '"extpar_aot_to_buffer.py" ',
         '"extpar_flake_to_buffer.exe" ', '"extpar_soil_to_buffer.exe" ',
         '"extpar_alb_to_buffer.py" ', '"extpar_ndvi_to_buffer.py" '
@@ -817,6 +896,8 @@ def setup_runscript(args):
             executables.append('"extpar_edgar_to_buffer.py" ')
         if args['enable_art']:
             executables.append('"extpar_art_to_buffer.py" ')
+        if args['enable_gfasclim']:
+            executables.append('"extpar_gfasclim_to_buffer.py" ')
 
     executables.append('"extpar_consistency_check.exe" ')
 
@@ -966,7 +1047,7 @@ def compute_aster_tiles(lonmax: float, lonmin: float, latmax: float,
                         latmin: float, lsgsl: bool) -> dict:
 
     # safety check
-    if latmax > 60.0 or latmax < -60.0:
+    if latmax > 60.0 or latmin < -60.0:
         logging.error('Domains using Aster cannot exceed 60 N or 60 S')
         raise ValueError('Domains using Aster cannot exceed 60 N or 60 S')
 

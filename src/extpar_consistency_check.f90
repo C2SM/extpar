@@ -178,13 +178,16 @@ PROGRAM extpar_consistency_check
        &                              sgsl,               &
        &                              allocate_topo_target_fields
 
-  USE mo_topo_output_nc,        ONLY: read_netcdf_buffer_topo
+  USE mo_topo_output_nc,        ONLY: read_netcdf_buffer_topo, &
+       &                              read_netcdf_buffer_radtopo, &
+       &                              read_netcdf_buffer_radtopo_subgrid
 
   USE mo_topo_routines,         ONLY: read_namelists_extpar_orography, &
        &                              read_namelists_extpar_scale_sep
 
   USE mo_topo_data,             ONLY: lradtopo, nhori, max_tiles, itopo_type, &
-       &                              radius, min_circ_cov, max_missing, itype_scaling
+       &                              radius, min_circ_cov, max_missing, itype_scaling, &
+       &                              iradtopo_type, radtopo_buffer_file
 
   USE mo_flake_routines,        ONLY: read_namelists_extpar_flake
 
@@ -220,6 +223,7 @@ PROGRAM extpar_consistency_check
        &                              undef_ndvi, minimal_ndvi, &
   ! cdnc
        &                              ntime_cdnc, &
+       &                              icdnc_type, &
   ! albedo
        &                              ntime_alb, &
        &                              wso_min,wso_max,csalb,csalbw,zalso, &
@@ -250,7 +254,8 @@ PROGRAM extpar_consistency_check
        &                              read_namelists_extpar_t_clim,     &
        &                              read_namelists_extpar_ndvi,       &
        &                              read_namelists_extpar_edgar,      &
-       &                              read_namelists_extpar_art, &
+       &                              read_namelists_extpar_gfasclim,   &
+       &                              read_namelists_extpar_art,        &
        &                              read_namelists_extpar_cdnc,       &
        &                              read_namelists_extpar_alb,        &
        &                              open_netcdf_ALB_data,             &
@@ -289,6 +294,11 @@ PROGRAM extpar_consistency_check
        &                              edgar_emi_nox, &
        &                              edgar_emi_nh3, &
        &                              allocate_edgar_target_fields, &
+  ! gfasclim
+       &                              gfasclim_bcfire, &
+       &                              gfasclim_ocfire, &
+       &                              gfasclim_so2fire, &
+       &                              allocate_gfasclim_target_fields, &
   ! cdnc
        &                              cdnc, &
        &                              allocate_cdnc_target_fields, &
@@ -322,6 +332,7 @@ PROGRAM extpar_consistency_check
        &                              read_netcdf_buffer_ndvi, &
        &                              read_netcdf_buffer_art, &
        &                              read_netcdf_buffer_edgar, &
+       &                              read_netcdf_buffer_gfasclim, &
        &                              read_netcdf_buffer_cdnc, &
        &                              read_netcdf_buffer_cru, &
        &                              read_netcdf_buffer_alb, &
@@ -330,7 +341,10 @@ PROGRAM extpar_consistency_check
        &                              read_netcdf_buffer_isa, &
        &                              read_netcdf_buffer_aot
 
-  USE mo_io_utilities,          ONLY: join_path
+  USE mo_io_utilities,          ONLY: join_path, check_netcdf
+
+  USE netcdf,                   ONLY: nf90_open, nf90_close, nf90_inq_dimid, &
+       &                              nf90_inquire_dimension, nf90_nowrite
 
   USE mo_terra_urb,             ONLY: l_terra_urb, &
        &                              terra_urb_allocate_target_fields, &
@@ -387,6 +401,8 @@ PROGRAM extpar_consistency_check
        &                                           art_buffer_file, &
  ! EDGAR
        &                                           edgar_buffer_file, &
+ ! GFASCLIM
+       &                                           gfasclim_buffer_file, &
  ! CDNC
        &                                           cdnc_buffer_file,       &
        &                                           cdnc_output_file,       &
@@ -444,9 +460,10 @@ PROGRAM extpar_consistency_check
        &                                           i_landuse_data, & !<integer switch to choose a land use raw data set
        &                                           i_lsm_data, & !<integer switch to choose a land sea mask data set
        &                                           ilookup_table_lu, & !< integer switch to choose a lookup table
-       &                                           ilu_bare_soil, ilu_snow_ice, & !< dataset-dependent indices to avoid code duplication
+       &                                           ilu_bare_soil, ilu_snow_ice, ilu_water, & !< dataset-dependent indices to avoid code duplication
        &                                           nclass_lu, & !< number of land use classes
-       &                                           count_ice2tclim,count_ice2tclim_tile, &
+       &                                           nseasons, & !< number of seasons (for gfasclim)
+       &                                           count_ice2tclim,count_ice2tclim_tile, count_frland_ice, &
        &                                           start_cell_id, & !< ID of starting cell for ICON search
        &                                           isp,i_sp,j_sp,k_sp, &
        &                                           ncid_alb, &
@@ -465,7 +482,9 @@ PROGRAM extpar_consistency_check
   INTEGER (KIND=i4), PARAMETER                  :: mpy=12, &     !< month per year
        &                                           i_gcv__snow_ice = 22, & ! GlobCover land-use class for glaciers
        &                                           i_gcv_bare_soil = 20, & ! GlobCover land-use class for bare-soil
+       &                                           i_gcv_water = 21, & ! GlobCover land-use class for bare-soil
        &                                           i_ecci__snow_ice = 38, & ! ESA CCI LU CLASS for glaciers
+       &                                           i_ecci__water = 37,    & ! ESA CCI LU CLASS for glaciers
        &                                           i_ecci_bare_soil = 34    ! ESA CCI LU CLASS for bare-soil
 
 
@@ -481,12 +500,13 @@ PROGRAM extpar_consistency_check
        &                                           l_use_emiss=.FALSE., &!< flag if additional CAMEL emissivity data are present
        &                                           l_use_art=.FALSE., &!< flag if art processing to be done
        &                                           l_use_edgar=.FALSE., &!< flag if additional EDGAR emission data are present
+       &                                           l_use_gfasclim=.FALSE., &!< flag if additional GFASCLIM wildfire emission data are present
        &                                           l_use_cdnc=.FALSE.,  &!< flag if additional CDNC data are present
        &                                           l_unified_era_buffer=.FALSE., &!< flag if ERA-data from extpar_era_to_buffer.py is used
        &                                           lwrite_netcdf, &  !< flag to enable netcdf output for COSMO
        &                                           lwrite_grib, &    !< flag to enable GRIB output for COSMO
        &                                           lflake_correction, & !< flag to correct fr_lake and depth_lake near coastlines
-       &                                           tile_mask, &
+       &                                           tile_mask, & 
   ! Namelist values for topography scale separation
        &                                           lscale_separation, &
   ! Namelist values for orography smoothing
@@ -501,6 +521,7 @@ PROGRAM extpar_consistency_check
        &                                           tcorr_offset, &
        &                                           step, &
        &                                           thr_cr, & !< control threshold
+       &                                           lu_scale, lu_sum, &
        &                                           fill_value_real, & !< value to indicate undefined grid elements
   ! for albedo consistency check
        &                                           albvis_min, albnir_min, albuv_min, &
@@ -531,6 +552,23 @@ PROGRAM extpar_consistency_check
        &                                           undefined_lu = 0.0_wp !< value to indicate undefined land use grid elements
 
   LOGICAL :: l_use_array_cache
+
+  ! subgrid radiation-topography parameters (iradtopo_type = 3), read directly
+  ! from the radtopo buffer file
+  INTEGER (KIND=i4)             :: nang, &       !< number of elements for SHADOW_ANGLE (3 angles per azimuth)
+       &                           nelem, &      !< number of elements for SWDIR_COR
+       &                           ncid_radtopo, &
+       &                           dimid_radtopo
+
+  INTEGER (KIND=i4), PARAMETER  :: ncomp = 3    !< number of vector components (x,y,z) for TERRAIN_NORMAL
+
+  REAL(KIND=wp), ALLOCATABLE    :: shadow_angle(:,:,:,:), &   !< subgrid elevation angles (complete shadow, full illumination, half shadow)
+       &                           swdir_cor(:,:,:,:), &      !< subgrid direct shortwave radiation correction factor
+       &                           terrain_normal(:,:,:,:)    !< subgrid averaged terrain normal
+
+  CHARACTER(LEN=32)             :: radtopo_dataset = '-'
+
+  LOGICAL :: lradtopo_type_1, lradtopo_type_2, lradtopo_type_3
 
   !---------------------------------------------------------------------------------------------------------
   !---------------------------------------------------------------------------------------------------------
@@ -575,11 +613,19 @@ PROGRAM extpar_consistency_check
     CALL read_namelists_extpar_edgar(namelist_file, edgar_buffer_file)
   ENDIF
 
+  ! Get gfasclim buffer file name from namelist
+  namelist_file = 'INPUT_gfasclim'
+  INQUIRE(file=TRIM(namelist_file),exist=l_use_gfasclim)
+  IF (l_use_gfasclim) THEN
+    CALL read_namelists_extpar_gfasclim(namelist_file, gfasclim_buffer_file)
+  ENDIF
+
   ! Get cdnc buffer file name from namelist
   namelist_file = 'INPUT_CDNC'
   INQUIRE(file=TRIM(namelist_file),exist=l_use_cdnc)
   IF (l_use_cdnc) THEN
     CALL read_namelists_extpar_cdnc(namelist_file,      &
+         &                          icdnc_type,         &
          &                          cdnc_buffer_file,   &
          &                          cdnc_output_file    )
   ENDIF
@@ -587,7 +633,8 @@ PROGRAM extpar_consistency_check
   ! Get lradtopo and nhori value from namelist
 
   namelist_file = 'INPUT_RADTOPO'
-  CALL read_namelists_extpar_lradtopo(namelist_file,lradtopo,nhori, radius,min_circ_cov,max_missing, itype_scaling)
+  CALL read_namelists_extpar_lradtopo(namelist_file, lradtopo, iradtopo_type, nhori, radius, min_circ_cov, &
+       &                              max_missing, itype_scaling, radtopo_buffer_file)
 
   ! Get lsso_param from namelist
 
@@ -866,6 +913,10 @@ PROGRAM extpar_consistency_check
   CALL logging%info( '============= allocate fields ==================')
   CALL logging%info( '')
 
+  lradtopo_type_1 = lradtopo .AND. (iradtopo_type == 1)
+  lradtopo_type_2 = lradtopo .AND. (iradtopo_type == 2)
+  lradtopo_type_3 = lradtopo .AND. (iradtopo_type == 3)
+
   ! test for glcc data
   IF (l_use_glcc) THEN
     CALL allocate_glcc_target_fields(tg, l_use_array_cache)
@@ -896,8 +947,14 @@ PROGRAM extpar_consistency_check
   CALL allocate_ndvi_target_fields(tg,ntime_ndvi, l_use_array_cache)
 
   CALL allocate_art_target_fields(tg, l_use_array_cache)
+
   IF (igrid_type == igrid_icon .AND. l_use_edgar) THEN
     CALL allocate_edgar_target_fields(tg, l_use_array_cache)
+  END IF
+
+  nseasons = 4
+  IF (igrid_type == igrid_icon .AND. l_use_gfasclim) THEN
+    CALL allocate_gfasclim_target_fields(tg, nseasons, l_use_array_cache)
   END IF
 
   IF (igrid_type == igrid_icon .AND. l_use_cdnc) THEN
@@ -913,7 +970,41 @@ PROGRAM extpar_consistency_check
     CALL logging%warning('Scale separation can only be used with GLOBE topography => lscale_separation set to .FALSE.')
   ENDIF
 
+  IF (lradtopo_type_3) THEN
+    CALL check_netcdf(nf90_open(path=TRIM(radtopo_buffer_file), mode=nf90_nowrite, ncid=ncid_radtopo))
+    CALL check_netcdf(nf90_inq_dimid(ncid_radtopo, "nang", dimid_radtopo))
+    CALL check_netcdf(nf90_inquire_dimension(ncid_radtopo, dimid_radtopo, len=nang))
+    CALL check_netcdf(nf90_inq_dimid(ncid_radtopo, "nelem", dimid_radtopo))
+    CALL check_netcdf(nf90_inquire_dimension(ncid_radtopo, dimid_radtopo, len=nelem))
+    CALL check_netcdf(nf90_close(ncid_radtopo))
+    IF (nang /= 3 * nhori) THEN
+      CALL logging%error('SHADOW_ANGLE dimension must equal 3*nhori', &
+           &             __FILE__, __LINE__)
+    ENDIF
+    IF ((nelem < 3 * nhori) .OR. (MOD(nelem, nhori) /= 0)) THEN
+      CALL logging%error('SWDIR_COR dimension incompatible with nhori', &
+           &             __FILE__, __LINE__)
+    ENDIF
+  ELSE
+    nang = 1
+    nelem = 1
+  ENDIF
+
   CALL allocate_topo_target_fields(tg,nhori,l_use_sgsl, l_use_array_cache)
+
+  IF ( lradtopo_type_3 ) THEN
+    ALLOCATE(shadow_angle(tg%ie,tg%je,tg%ke,nang))
+    ALLOCATE(swdir_cor(tg%ie,tg%je,tg%ke,nelem))
+    ALLOCATE(terrain_normal(tg%ie,tg%je,tg%ke,ncomp))
+  ELSE
+    ! Zero-sized placeholders for unused subgrid fields.
+    ALLOCATE(shadow_angle(0,0,0,0))
+    ALLOCATE(swdir_cor(0,0,0,0))
+    ALLOCATE(terrain_normal(0,0,0,0))
+  ENDIF
+  shadow_angle = 0.0_wp
+  swdir_cor = 0.0_wp
+  terrain_normal = 0.0_wp
 
   CALL allocate_aot_target_fields(tg, ntime_aot, ntype_aot, l_use_array_cache)
 
@@ -1088,6 +1179,18 @@ PROGRAM extpar_consistency_check
   ENDIF
 
   !-------------------------------------------------------------------------
+  IF(igrid_type == igrid_icon .AND. l_use_gfasclim) THEN
+    CALL logging%info( '')
+    CALL logging%info('GFASCLIM')
+    CALL read_netcdf_buffer_gfasclim(gfasclim_buffer_file,      &
+         &                                     tg,              &
+         &                                     nseasons,        &
+         &                                     gfasclim_bcfire, &
+         &                                     gfasclim_ocfire, &
+         &                                     gfasclim_so2fire)
+  ENDIF
+
+  !-------------------------------------------------------------------------
   IF(igrid_type == igrid_icon .AND. l_use_cdnc) THEN
     CALL logging%info( '')
     CALL logging%info('CDNC')
@@ -1144,7 +1247,7 @@ PROGRAM extpar_consistency_check
        &                                     hh_topo,                 &
        &                                     stdh_topo,               &
        &                                     z0_topo,                 &
-       &                                     lradtopo,                &
+       &                                     lradtopo_type_1,         &
        &                                     lsso_param,              &
        &                                     l_use_sgsl,              &
        &                                     nhori,                   &
@@ -1158,6 +1261,24 @@ PROGRAM extpar_consistency_check
        &                                     horizon_topo,            &
        &                                     skyview_topo, &
        &                                     sgsl)
+
+   ! For iradtopo_type > 1, radtopo parameters are computed in a dedicated Python
+   ! module and are read from the resulting buffer file
+   IF ( lradtopo_type_2 ) THEN
+     CALL read_netcdf_buffer_radtopo(radtopo_buffer_file, &
+          &                          tg,                  &
+          &                          igrid_type,          &
+          &                          nhori,               &
+          &                          horizon_topo,        &
+          &                          skyview_topo)
+   ELSEIF ( lradtopo_type_3 ) THEN
+     CALL read_netcdf_buffer_radtopo_subgrid(radtopo_buffer_file, &
+          &                                  shadow_angle,        &
+          &                                  skyview_topo,        &
+          &                                  swdir_cor,           &
+          &                                  terrain_normal,      &
+          &                                  radtopo_dataset)
+   ENDIF
 
    IF ( (igrid_type == igrid_icon) .AND. (.NOT. lsso_param) ) THEN
      ! Provide also SSO fields, filled with zero
@@ -1315,9 +1436,11 @@ PROGRAM extpar_consistency_check
     CASE (i_lu_globcover)
       ilu_bare_soil = i_gcv_bare_soil
       ilu_snow_ice  = i_gcv__snow_ice
+      ilu_water     = i_gcv_water
     CASE (i_lu_ecci)
       ilu_bare_soil = i_ecci_bare_soil
       ilu_snow_ice  = i_ecci__snow_ice
+      ilu_water     = i_gcv_water
     END SELECT
 
     DO k=1,tg%ke
@@ -1387,10 +1510,11 @@ PROGRAM extpar_consistency_check
        soiltype_ice,           &
        soiltype_water,         &
        soil_data)
-
+!----------------------------------------------------------------------------------------------
+  
   SELECT CASE (isoil_data)
     CASE(FAO_data, HWSD_map)
-
+       
       WHERE (fr_land_lu < MERGE(0.01,0.5,tile_mask))  ! set water soiltype for water grid elements
          !MERGE(TSOURCE, FSOURCE, MASK) is a function which joins two arrays.
          !It gives the elements in TSOURCE if the condition in MASK is .TRUE. and FSOURCE if the condition in MASK is .FALSE.
@@ -1458,6 +1582,7 @@ PROGRAM extpar_consistency_check
         WRITE(message_text,*)'Number of grid elements set to ice soiltype: ', db_ice_counter
         CALL logging%info(message_text)
       ENDIF
+
 
     CASE(HWSD_data)
 
@@ -2426,7 +2551,7 @@ PROGRAM extpar_consistency_check
       END IF
      END IF
   END DO ! Special Points  loop
-
+  
   !-------------------------------------------------------------------------
   CALL logging%info( '')
   CALL logging%info('Orography')
@@ -2454,7 +2579,67 @@ PROGRAM extpar_consistency_check
 
   WRITE(message_text,*)TRIM(y_orofilter)
   CALL logging%info(message_text)
+!----------------------------------------------------------------------------------------
+  CALL logging%info('Coastline Antarctica')
 
+
+  IF (i_landuse_data == i_lu_globcover .OR. i_landuse_data == i_lu_ecci) THEN
+
+    SELECT CASE (i_landuse_data)
+    CASE (i_lu_globcover)
+      ilu_bare_soil = i_gcv_bare_soil
+      ilu_snow_ice  = i_gcv__snow_ice
+    CASE (i_lu_ecci)
+      ilu_bare_soil = i_ecci_bare_soil
+      ilu_snow_ice  = i_ecci__snow_ice
+   END SELECT
+   
+  count_frland_ice = 0
+
+  DO k=1,tg%ke
+      DO j=1,tg%je
+         DO i=1,tg%ie
+            
+            IF ( lat_geo(i,j,k)     < -57._wp) THEN
+    ! ensure that the lu_class_fraction is set on water points              
+           lu_class_fraction(i,j,k,ilu_water) =  1._wp-fr_land_lu(i,j,k)
+    ! enforce that the lu_class_fractions sum up to 1
+           lu_sum = SUM(lu_class_fraction(i,j,k,:))
+                IF (ABS(lu_sum-1._wp) > 1.e-4_wp) THEN
+                  IF (fr_land_lu(i,j,k) == 0._wp) THEN
+                    ! reset all fractions to 0 and re-establish water fraction
+                    lu_class_fraction(i,j,k,:) = 0._wp
+                    lu_class_fraction(i,j,k,ilu_water) = 1._wp
+                  ELSE IF (lu_sum > lu_class_fraction(i,j,k,ilu_water)) THEN
+                    ! scale non-water fractions in order to sum up to 1
+                    lu_scale = fr_land_lu(i,j,k) / &
+                      (lu_sum-lu_class_fraction(i,j,k,ilu_water))
+                    lu_class_fraction(i,j,k,:) = lu_class_fraction(i,j,k,:)*lu_scale
+                    lu_class_fraction(i,j,k,ilu_water) = 1._wp - fr_land_lu(i,j,k)
+                  ELSE ! happens only with extpar data created before February 2014
+                    CYCLE ! do nothing because it's hopeless
+                  ENDIF
+                ENDIF
+!                ext_data(jg)%atm%fr_glac(jc,jb) = ext_data(jg)%atm%lu_class_fraction(jc,jb,ext_data(jg)%atm%i_lc_snow_ice)
+              ENDIF
+
+              IF (lu_class_fraction(i,j,k,ilu_snow_ice) > 0.01_wp  .AND.  lat_geo(i,j,k) < -60._wp &
+                   .AND. fr_land_lu(i,j,k) < 0.5_wp .AND. hh_topo(i,j,k) < 100._wp ) THEN
+                 count_frland_ice=count_frland_ice+1
+                 lu_class_fraction(i,j,k,ilu_snow_ice)  = 0.6_wp*fr_land_lu(i,j,k)
+                 lu_class_fraction(i,j,k,ilu_bare_soil) = 0.4_wp*fr_land_lu(i,j,k)
+                 
+                 alb_field_mom   (i,j,k,1:12)           = 0.15_wp
+                 alnid_field_mom (i,j,k,1:12)           = 0.15_wp
+                 aluvd_field_mom (i,j,k,1:12)           = 0.15_wp
+              ENDIF
+        END DO
+     END DO
+  END DO
+     WRITE(message_text,*)"Number of corrected coastal glacier points in EXTPAR: ", count_frland_ice
+    CALL logging%info(message_text)
+ END IF
+!----------------------------------------------------------------------------------------------  
   !-------------------------------------------------------------------------------
   !-------------------------------------------------------------------------------
 
@@ -2468,91 +2653,104 @@ PROGRAM extpar_consistency_check
   SELECT CASE(igrid_type)
   CASE(igrid_icon) ! ICON GRID
     CALL write_cdi_icon_grid_extpar(TRIM(netcdf_output_filename),&
-         &                                     icon_grid,                     &
-         &                                     tg,                            &
-         &                                     isoil_data,                    &
-         &                                     itopo_type,                    &
-         &                                     lsso_param,                    &
-         &                                     l_use_isa,                     &
-         &                                     l_use_ahf,                     &
-         &                                     l_use_emiss,                   &
-         &                                     l_use_art,                   &
-         &                                     l_use_edgar,                   &
-         &                                     l_use_cdnc,                    &
-         &                                     lradtopo,                      &
-         &                                     nhori,                         &
-         &                                     fill_value_real,               &
-         &                                     fill_value_int,                &
-         &                                     TRIM(name_lookup_table_lu),    &
-         &                                     TRIM(lu_dataset),              &
-         &                                     nclass_lu,                     &
-         &                                     lon_geo,                       &
-         &                                     lat_geo,                       &
-         &                                     fr_land_lu,                    &
-         &                                     lu_class_fraction,             &
-         &                                     ice_lu,                        &
-         &                                     z0_tot,                        &
-         &                                     root_lu,                       &
-         &                                     plcov_mx_lu,                   &
-         &                                     lai_mx_lu,                     &
-         &                                     rs_min_lu,                     &
-         &                                     urban_lu,                      &
-         &                                     for_d_lu,                      &
-         &                                     for_e_lu,                      &
-         &                                     skinc_lu,                      &
-         &                                     emissivity_lu,                 &
-         &                                     lake_depth,                    &
-         &                                     fr_lake,                       &
-         &                                     soiltype_fao,                  &
-         &                                     ndvi_max,                      &
-         &                                     ndvi_field_mom,                &
-         &                                     ndvi_ratio_mom,                &
-         &                                     art_hcla,                      &  
-         &                                     art_silc,                      &  
-         &                                     art_lcla,                      &  
-         &                                     art_sicl,                      &  
-         &                                     art_cloa,                      &  
-         &                                     art_silt,                      &  
-         &                                     art_silo,                      &  
-         &                                     art_scla,                      & 
-         &                                     art_loam,                      & 
-         &                                     art_sclo,                      &  
-         &                                     art_sloa,                      &  
-         &                                     art_lsan,                      &  
-         &                                     art_sand,                      & 
-         &                                     art_udef,                      & 
-         &                                     edgar_emi_bc,                  &
-         &                                     edgar_emi_oc,                  &
-         &                                     edgar_emi_so2,                 &
-         &                                     edgar_emi_nox,                 &
-         &                                     edgar_emi_nh3,                 &
-         &                                     cdnc,                          &
-         &                                     emiss_field_mom,               &
-         &                                     hh_topo,                       &
-         &                                     hh_topo_max,                   &
-         &                                     hh_topo_min,                   &
-         &                                     stdh_topo,                     &
-         &                                     theta_topo,                    &
-         &                                     aniso_topo,                    &
-         &                                     slope_topo,                    &
-         &                                     aot_tg,                        &
-         &                                     crutemp,                       &
-         &                                     alb_field_mom,                 &
-         &                                     alnid_field_mom,               &
-         &                                     aluvd_field_mom,               &
-         &                                     fr_sand = fr_sand,             &
-         &                                     fr_silt = fr_silt,             &
-         &                                     fr_clay = fr_clay,             &
-         &                                     fr_oc = fr_oc,                 &
-         &                                     fr_bd = fr_bd,                 &
-         &                                     isa_field=isa_field,           &
-         &                                     ahf_field=ahf_field,           &
-         &                                     sst_field=sst_field,           &
-         &                                     wsnow_field=wsnow_field,       &
-         &                                     t2m_field=t2m_field,           &
-         &                                     hsurf_field=hsurf_field,       &
-         &                                     horizon_topo=horizon_topo,     &
-         &                                     skyview_topo=skyview_topo      )
+         &                                     icon_grid,                         &
+         &                                     tg,                                &
+         &                                     isoil_data,                        &
+         &                                     itopo_type,                        &
+         &                                     lsso_param,                        &
+         &                                     l_use_isa,                         &
+         &                                     l_use_ahf,                         &
+         &                                     l_use_emiss,                       &
+         &                                     l_use_art,                         &
+         &                                     l_use_edgar,                       &
+         &                                     l_use_gfasclim,                    &
+         &                                     l_use_cdnc,                        &
+         &                                     lradtopo,                          &
+         &                                     nhori,                             &
+         &                                     fill_value_real,                   &
+         &                                     fill_value_int,                    &
+         &                                     TRIM(name_lookup_table_lu),        &
+         &                                     TRIM(lu_dataset),                  &
+         &                                     nclass_lu,                         &
+         &                                     lon_geo,                           &
+         &                                     lat_geo,                           &
+         &                                     fr_land_lu,                        &
+         &                                     lu_class_fraction,                 &
+         &                                     ice_lu,                            &
+         &                                     z0_tot,                            &
+         &                                     root_lu,                           &
+         &                                     plcov_mx_lu,                       &
+         &                                     lai_mx_lu,                         &
+         &                                     rs_min_lu,                         &
+         &                                     urban_lu,                          &
+         &                                     for_d_lu,                          &
+         &                                     for_e_lu,                          &
+         &                                     skinc_lu,                          &
+         &                                     emissivity_lu,                     &
+         &                                     lake_depth,                        &
+         &                                     fr_lake,                           &
+         &                                     soiltype_fao,                      &
+         &                                     ndvi_max,                          &
+         &                                     ndvi_field_mom,                    &
+         &                                     ndvi_ratio_mom,                    &
+         &                                     art_hcla,                          &  
+         &                                     art_silc,                          &  
+         &                                     art_lcla,                          &  
+         &                                     art_sicl,                          &  
+         &                                     art_cloa,                          &  
+         &                                     art_silt,                          &  
+         &                                     art_silo,                          &  
+         &                                     art_scla,                          & 
+         &                                     art_loam,                          & 
+         &                                     art_sclo,                          &  
+         &                                     art_sloa,                          &  
+         &                                     art_lsan,                          &  
+         &                                     art_sand,                          & 
+         &                                     art_udef,                          & 
+         &                                     edgar_emi_bc,                      &
+         &                                     edgar_emi_oc,                      &
+         &                                     edgar_emi_so2,                     &
+         &                                     edgar_emi_nox,                     &
+         &                                     edgar_emi_nh3,                     &
+         &                                     nseasons,                          &
+         &                                     gfasclim_bcfire,                   &
+         &                                     gfasclim_ocfire,                   &
+         &                                     gfasclim_so2fire,                  &
+         &                                     cdnc,                              &
+         &                                     emiss_field_mom,                   &
+         &                                     hh_topo,                           &
+         &                                     hh_topo_max,                       &
+         &                                     hh_topo_min,                       &
+         &                                     stdh_topo,                         &
+         &                                     theta_topo,                        &
+         &                                     aniso_topo,                        &
+         &                                     slope_topo,                        &
+         &                                     aot_tg,                            &
+         &                                     crutemp,                           &
+         &                                     alb_field_mom,                     &
+         &                                     alnid_field_mom,                   &
+         &                                     aluvd_field_mom,                   &
+         &                                     fr_sand = fr_sand,                 &
+         &                                     fr_silt = fr_silt,                 &
+         &                                     fr_clay = fr_clay,                 &
+         &                                     fr_oc = fr_oc,                     &
+         &                                     fr_bd = fr_bd,                     &
+         &                                     isa_field=isa_field,               &
+         &                                     ahf_field=ahf_field,               &
+         &                                     sst_field=sst_field,               &
+         &                                     wsnow_field=wsnow_field,           &
+         &                                     t2m_field=t2m_field,               &
+         &                                     hsurf_field=hsurf_field,           &
+         &                                     horizon_topo=horizon_topo,         &
+         &                                     skyview_topo=skyview_topo,         &
+         &                                     l_radtopo_subgrid=lradtopo_type_3, &
+         &                                     nang=nang,                         &
+         &                                     nelem=nelem,                       &
+         &                                     ncomp=ncomp,                       &
+         &                                     shadow_angle=shadow_angle,         &
+         &                                     swdir_cor=swdir_cor,               &
+         &                                     terrain_normal=terrain_normal,     &
+         &                                     radtopo_dataset=TRIM(radtopo_dataset) )
 
     CASE(igrid_cosmo) ! COSMO grid
 
