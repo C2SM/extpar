@@ -559,6 +559,54 @@ def test_setup_runscript_radtopo_icon(iradtopo_type, expected):
             assert idx_radtopo > idx_topo
 
 
+def test_compute_copernicus_tiles_1_1():
+    expected_namelist = {
+        'ntiles_column': 1,
+        'ntiles_row': 1,
+        'topo_files': ["'COPERNICUS_N50-N40_E000-E020.nc' "],
+    }
+    assert compute_copernicus_tiles(lonmax=10.5,
+                                    lonmin=5.9,
+                                    latmax=47.8,
+                                    latmin=45.8,
+                                    lsgsl=False) == expected_namelist
+
+
+def test_compute_copernicus_tiles_2_2_sgsl():
+    expected_namelist = {
+        'ntiles_column':
+        2,
+        'ntiles_row':
+        2,
+        'topo_files': [
+            "'COPERNICUS_N60-N50_W020-E000.nc' ",
+            "'COPERNICUS_N60-N50_E000-E020.nc' ",
+            "'COPERNICUS_N50-N40_W020-E000.nc' ",
+            "'COPERNICUS_N50-N40_E000-E020.nc' ",
+        ],
+        'sgsl_files': ["'S_ORO_0' ", "'S_ORO_1' ", "'S_ORO_2' ", "'S_ORO_3' "],
+        'lpreproc_oro':
+        '.TRUE.',
+    }
+    assert compute_copernicus_tiles(lonmax=5.0,
+                                    lonmin=-5.0,
+                                    latmax=55.0,
+                                    latmin=45.0,
+                                    lsgsl=True) == expected_namelist
+
+
+def test_compute_copernicus_tiles_global():
+    namelist = compute_copernicus_tiles(lonmax=180.0,
+                                        lonmin=-180.0,
+                                        latmax=90.0,
+                                        latmin=-90.0,
+                                        lsgsl=False)
+    assert namelist['ntiles_column'] == 18
+    assert namelist['ntiles_row'] == 18
+    assert namelist['topo_files'][0] == "'COPERNICUS_N90-N80_W180-W160.nc' "
+    assert namelist['topo_files'][-1] == "'COPERNICUS_S80-S90_E160-E180.nc' "
+
+
 def test_compute_aster_tiles_1_1():
     lonmax = 30.0
     lonmin = 29.0
@@ -1032,13 +1080,13 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
 
 def test_setup_oro_namelist_icon_invalid():
     args = {
-        'itopo_type': 4,
+        'itopo_type': 5,
         'raw_data_path': '/path/to/raw/data',
         'lradtopo': False,
         'radtopo_radius': 40000.0
     }
     lonmax, lonmin, latmax, latmin = 180.0, -180.0, 90.0, -90.0
-    with pytest.raises(ValueError, match='Unknown itopo_type 4'):
+    with pytest.raises(ValueError, match='Unknown itopo_type 5'):
         setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin)
 
 
