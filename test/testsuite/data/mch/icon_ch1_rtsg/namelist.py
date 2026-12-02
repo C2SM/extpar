@@ -90,7 +90,7 @@ input_art = {
 }
 
 input_oro = {
-    'itopo_type': 3,
+    'itopo_type': 4,
     'orography_buffer_file': 'oro_buffer.nc',
     'raw_data_path': '',
 }
