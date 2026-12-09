@@ -644,6 +644,7 @@ MODULE mo_agg_soil
                   soiltype_hwsd(ie,je,ke) = dsmw_soil_unit(soil_ir,soil_jr)
                 CASE(HWSD_map)
                   ocean_unit = 1
+                  soil_unit = MAX(0,dsmw_soil_unit(soil_ir,soil_jr))
                 CASE(HWSDv2)
                   ocean_unit = -9999
                   soil_unit = dsmw_soil_unit(soil_ir,soil_jr)
