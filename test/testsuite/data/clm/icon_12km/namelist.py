@@ -23,20 +23,6 @@ input_ndvi = {
     'ndvi_buffer_file': 'ndvi_buffer.nc'
 }
 
-input_ahf = {
-    'iahf_type': 1,
-    'raw_data_ahf_path': '',
-    'raw_data_ahf_filename': 'AHF_2006_2.5min_lonlat.nc',
-    'ahf_buffer_file': 'ahf_buffer.nc'
-}
-
-input_isa = {
-    'isa_type': 1,
-    'raw_data_isa_path': '',
-    'raw_data_isa_filename': 'NOAA_ISA_16bit_lonlat.nc',
-    'isa_buffer_file': 'isa_buffer.nc'
-}
-
 input_era = {
     'iera_type': 1,
     'raw_data_era_path': '',
@@ -47,44 +33,9 @@ input_era = {
     'era_buffer_file': 'era_buffer.nc',
 }
 
-input_emiss = {
-    'iemiss_type': 1,
-    'raw_data_emiss_path': '',
-    'raw_data_emiss_filename': 'CAMEL_bbe_full_2010-2015.nc',
-    'emiss_buffer_file': 'emiss_buffer.nc',
-}
-input_cdnc = {
-    'icdnc_type': 1,
-    'raw_data_cdnc_path': '',
-    'raw_data_cdnc_filename': 'modis_cdnc_climatology_Q06.nc',
-    'cdnc_buffer_file': 'cdnc_buffer.nc',
-}
-
-input_edgar = {
-    'raw_data_edgar_path': '',
-    'raw_data_edgar_filename_bc': 'v8.1_FT2022_AP_BC_2022_TOTALS_flx.nc',
-    'raw_data_edgar_filename_oc': 'v8.1_FT2022_AP_OC_2022_TOTALS_flx.nc',
-    'raw_data_edgar_filename_so2': 'v8.1_FT2022_AP_SO2_2022_TOTALS_flx.nc',
-    'raw_data_edgar_filename_nox': 'v8.1_FT2022_AP_NOx_2022_TOTALS_flx.nc',
-    'raw_data_edgar_filename_nh3': 'v8.1_FT2022_AP_NH3_2022_TOTALS_flx.nc',
-    'edgar_buffer_file': 'edgar_buffer.nc',
-}
-
-input_gfasclim = {
-    'raw_data_gfasclim_path': '',
-    'raw_data_gfasclim_filename': 'gfasclim2015-2024.nc',
-    'gfasclim_buffer_file': 'gfasclim_buffer.nc',
-}
-
 input_aot = {
     'iaot_type': 1,
     'raw_data_aot_path': '',
     'raw_data_aot_filename': 'aot_GACP_sea_salt_fixed.nc',
     'aot_buffer_file': 'aot_buffer.nc'
-}
-
-input_art = {
-    'raw_data_art_path': '',
-    'raw_data_art_filename': 'HWSD0_USDA.nc',
-    'art_buffer_file': 'art_buffer.nc',
 }
