@@ -153,7 +153,7 @@ if [[ $name_of_test == icon_ecci || $name_of_test == icon_global ]]; then
 fi
 
 if [[ $name_of_test == icon_d2 || $name_of_test == icon_d2_caching || $name_of_test == ecoclimap_sg || 
-      $name_of_test == icon_global || $type_of_test == mch ]]; then
+      $name_of_test == icon_global || $name_of_test == icon_12km || $type_of_test == mch ]]; then
     run_sequential ${binary_era}
 fi
 
