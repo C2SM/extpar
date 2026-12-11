@@ -8,12 +8,12 @@
 /
 
 &orography_raw_data
- itopo_type = 3
+ itopo_type = 4
  lsso_param = .TRUE.
  raw_data_orography_path = './'
  ntiles_column = 1
  ntiles_row = 1
- topo_files = 'MERIT_N60-N30_E000-E030.nc' 
+ topo_files = 'COPERNICUS_N50-N40_E000-E020.nc'
 /
 
 &sgsl_io_extpar

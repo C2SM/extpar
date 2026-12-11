@@ -86,7 +86,7 @@ The COSMO grid is defined by a rotated latlon-grid.
 
 | **Parameter**                | **Type**    | **Default**                        | **Unit**   | **Description**                                                                 |
 | ---------------------------- | ----------- | ---------------------------------- | ---------- | --------------------------------------------------------------------------------|
-| itopo_type                   | integer     |                                    |            | switch to choose an orography raw data set <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA      |
+| itopo_type                   | integer     |                                    |            | switch to choose an orography raw data set <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA <br> 4: Copernicus      |
 | lsso_param                   | logical     |                                    |            | switch to choose if SSO parameters should be generated or not                   |
 | raw_data_orography_path      | character   |                                    |            | path to orography raw data                                                      |
 | ntiles_column                | integer     | GLOBE: 4 ASTER, MERIT/REMA: x      |            | number of tile columns of desired region                                        |
@@ -114,7 +114,7 @@ The entries are only used by the Python module `extpar_radtopo_to_buffer` (`irad
 
 | **Parameter**             | **Type**    | **Default**   | **Unit**   | **Description**                                                                 |
 | ------------------------- | ----------- | ------------- | ---------- | --------------------------------------------------------------------------------|
-| itopo_type                | integer     |               |            | switch to choose an orography raw data set (same as `itopo_type` in `/orography_raw_data/`) <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA <br> GLOBE is not supported for `iradtopo_type` = 3 |
+| itopo_type                | integer     |               |            | switch to choose an orography raw data set (same as `itopo_type` in `/orography_raw_data/`) <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA <br> 4: Copernicus <br> GLOBE is not supported for `iradtopo_type` = 3 |
 | orography_buffer_file     | character   |               |            | name of orography buffer file (same as `orography_buffer_file` in `/orography_io_extpar/`), from which the grid-scale topography is read, only used for `iradtopo_type` = 2 |
 | raw_data_path             | character   |               |            | path to orography raw data (same as `raw_data_orography_path` in `/orography_raw_data/`), only used for `iradtopo_type` = 3 |
 

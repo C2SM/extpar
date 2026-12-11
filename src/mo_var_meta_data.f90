@@ -126,6 +126,12 @@ MODULE mo_var_meta_data
        &    def_topo_meta, def_topo_vertex_meta, &
        &    sgsl_meta, &
 
+            ! radtopo subgrid
+       &    shadow_angle_meta, &
+       &    swdir_cor_meta, &
+       &    terrain_normal_meta, &
+       &    def_radtopo_subgrid_meta, &
+
             ! soil
        &    def_soil_meta, &
        &    fr_land_soil_meta, soiltype_fao_meta, soiltype_hwsd_meta, &
@@ -325,6 +331,9 @@ MODULE mo_var_meta_data
        &                                      horizon_topo_meta  , &
        &                                      skyview_topo_meta  , &
        &                                      sgsl_meta , &
+       &                                      shadow_angle_meta, & !< meta information for SHADOW_ANGLE
+       &                                      swdir_cor_meta, & !< meta information for SWDIR_COR
+       &                                      terrain_normal_meta, & !< meta information for TERRAIN_NORMAL
        &                                      fr_land_soil_meta , &
        &                                      soiltype_fao_meta , &
        &                                      soiltype_hwsd_meta , &
@@ -621,7 +630,7 @@ MODULE mo_var_meta_data
   !> define meta information for soil data for netcdf output
   SUBROUTINE def_soil_meta(diminfo,isoil_data,coordinates,grid_mapping)
 
-  USE mo_soil_data,       ONLY: FAO_data, HWSD_data, HWSD_map
+  USE mo_soil_data,       ONLY: FAO_data, HWSD_data, HWSD_map, HWSDv2
 
     TYPE(dim_meta_info), TARGET  :: diminfo(:)     !< pointer to dimensions of variable
     INTEGER (KIND=i4), INTENT(IN):: isoil_data
@@ -632,6 +641,7 @@ MODULE mo_var_meta_data
     INTEGER  :: n_dim      !< number of dimensions
     CHARACTER (len=80) :: gridmp
     CHARACTER (len=80) :: coord
+    CHARACTER(len=8) :: hwsd_version
 
     gridmp = c_undef
     coord = c_undef
@@ -640,6 +650,14 @@ MODULE mo_var_meta_data
     IF (PRESENT(coordinates)) coord = TRIM(coordinates)
     n_dim = SIZE(diminfo)
 
+    SELECT CASE (isoil_data)
+    CASE(FAO_data)
+      hwsd_version = ''
+    CASE(HWSD_data,HWSD_map)
+      hwsd_version = 'v1.1'
+    CASE(HWSDv2)
+      hwsd_version = 'v2.0'
+    END SELECT
 
     fr_land_soil_meta%varname = 'FR_LAND_SOIL'
     fr_land_soil_meta%n_dim = n_dim
@@ -650,9 +668,9 @@ MODULE mo_var_meta_data
     CASE(FAO_data)
       fr_land_soil_meta%long_name = 'Fraction Land due to FAO Digital Soil Map of the World'
       fr_land_soil_meta%data_set  = 'FAO Digital Soil Map of the World'
-    CASE(HWSD_data,HWSD_map)
-      fr_land_soil_meta%long_name = 'Fraction Land due to HWSD Digital Soil Map of the World'
-      fr_land_soil_meta%data_set = 'HWSD Digital Soil Map of the World'
+    CASE(HWSD_data,HWSD_map,HWSDv2)
+      fr_land_soil_meta%long_name = 'Fraction Land due to HWSD '//TRIM(hwsd_version)//' Digital Soil Map of the World'
+      fr_land_soil_meta%data_set = 'HWSD '//TRIM(hwsd_version)//' Digital Soil Map of the World'
     END SELECT
     fr_land_soil_meta%shortName = 'FR_LAND'
     fr_land_soil_meta%stepType = 'instant'
@@ -670,9 +688,9 @@ MODULE mo_var_meta_data
     CASE(FAO_data)
       soiltype_fao_meta%long_name = 'soil type derived from FAO Digital Soil Map of the World'
       soiltype_fao_meta%data_set = 'FAO Digital Soil Map of the World'
-    CASE(HWSD_data,HWSD_map)
-      soiltype_fao_meta%long_name = 'soil type derived from HWSD Digital Soil Map of the World'
-      soiltype_fao_meta%data_set = 'HWSD Digital Soil Map of the World'
+    CASE(HWSD_data,HWSD_map,HWSDv2)
+      soiltype_fao_meta%long_name = 'soil type derived from HWSD '//TRIM(hwsd_version)//' Digital Soil Map of the World'
+      soiltype_fao_meta%data_set = 'HWSD '//TRIM(hwsd_version)//' Digital Soil Map of the World'
     END SELECT
     soiltype_fao_meta%shortName = 'SOILTYP'
     soiltype_fao_meta%stepType = 'instant'
@@ -1733,7 +1751,7 @@ MODULE mo_var_meta_data
       wsnow_field_meta%long_name = 'monthly mean WSNOW climatology 1986-2015'
     ENDIF
     wsnow_field_meta%shortName = 'W_SNOW'
-    wsnow_field_meta%units = c_undef
+    wsnow_field_meta%units = 'kg m-2'
     wsnow_field_meta%grid_mapping = gridmp
     wsnow_field_meta%coordinates = coord
 
@@ -3045,6 +3063,7 @@ MODULE mo_var_meta_data
     INTEGER (KIND=i4), PARAMETER  :: topo_aster = 2, &
          &                           topo_gl = 1, &
          &                           topo_merit = 3, &
+         &                           topo_copernicus = 4, &
          &                           igrid_icon = 1, &
          &                           igrid_cosmo = 2
 
@@ -3060,6 +3079,8 @@ MODULE mo_var_meta_data
         dataset = 'GLOBE'
       CASE(topo_merit)
         dataset = 'MERIT'
+      CASE(topo_copernicus)
+        dataset = 'COPERNICUS'
     END SELECT
 
     IF (PRESENT(grid_mapping)) gridmp = TRIM(grid_mapping)
@@ -3183,6 +3204,8 @@ MODULE mo_var_meta_data
         fr_land_topo_meta%long_name = 'fraction land due to GLOBE data'
       CASE(topo_merit)
         fr_land_topo_meta%long_name = 'fraction land due to MERIT data'
+      CASE(topo_copernicus)
+        fr_land_topo_meta%long_name = 'fraction land due to COPERNICUS data'
       END SELECT
     fr_land_topo_meta%shortName = 'FR_LAND'
     fr_land_topo_meta%stepType = 'instant'
@@ -3268,7 +3291,7 @@ MODULE mo_var_meta_data
 
     skyview_topo_meta%shortName = 'SKYVIEW'
     skyview_topo_meta%stepType = 'instant'
-    skyview_topo_meta%units = '-'
+    skyview_topo_meta%units = c_undef
     skyview_topo_meta%grid_mapping = gridmp
     skyview_topo_meta%coordinates = coord
     skyview_topo_meta%data_set = dataset
@@ -3329,6 +3352,39 @@ MODULE mo_var_meta_data
     npixel_vert_meta%coordinates = c_undef
     npixel_vert_meta%data_set = dataset
   END SUBROUTINE def_topo_vertex_meta
+
+  !> define meta information for radtopo subgrid data for netcdf output
+  SUBROUTINE def_radtopo_subgrid_meta(radtopo_dataset)
+
+    CHARACTER (len=*), INTENT(IN) :: radtopo_dataset !< topo dataset for subgrid-radtopo
+
+    skyview_topo_meta%data_set = radtopo_dataset
+
+    shadow_angle_meta%varname = 'SHADOW_ANGLE'
+    shadow_angle_meta%standard_name = c_undef
+    shadow_angle_meta%long_name = 'elevation angles (complete shadow, full illumination, ' // &
+        &                         'half shadow) for subgrid shadow casting'
+    shadow_angle_meta%units = 'deg'
+    shadow_angle_meta%data_set = radtopo_dataset
+    shadow_angle_meta%comment = 'three elevation angles per azimuth (nang = nhori * 3), ' // &
+        &                       'the three angles have consecutive indices along nang'
+
+    swdir_cor_meta%varname = 'SWDIR_COR'
+    swdir_cor_meta%standard_name = c_undef
+    swdir_cor_meta%long_name = 'correction factor for direct shortwave radiation'
+    swdir_cor_meta%units = c_undef
+    swdir_cor_meta%data_set = radtopo_dataset
+    swdir_cor_meta%comment = '(num_nodes - 2; only for inner nodes) factors per azimuth ' // &
+        &                    '(nelem = nhori * (num_nodes - 2)), ' // &
+        &                    'the factors per azimuth have consecutive indices along nelem'
+
+    terrain_normal_meta%varname = 'TERRAIN_NORMAL'
+    terrain_normal_meta%standard_name = c_undef
+    terrain_normal_meta%long_name = 'terrain normal averaged over subgrid cells (not normalised)'
+    terrain_normal_meta%units = c_undef
+    terrain_normal_meta%data_set = radtopo_dataset
+
+  END SUBROUTINE def_radtopo_subgrid_meta
 
 
   !> set projection information for netcdf output for the COSMO grid

@@ -74,9 +74,9 @@ MODULE mo_extpar_output_nc
 
   USE mo_io_units,                 ONLY: filename_max
 
-  USE mo_soil_data,                ONLY: HWSD_data
+  USE mo_soil_data,                ONLY: FAO_data, HWSD_data, HWSD_map, HWSDv2
 
-  USE mo_topo_data,                ONLY: itopo_type, topo_aster, topo_gl, topo_merit
+  USE mo_topo_data,                ONLY: itopo_type, topo_aster, topo_gl, topo_merit, topo_copernicus
 
   USE mo_cosmo_grid,               ONLY: lon_rot, lat_rot
 
@@ -1028,9 +1028,6 @@ MODULE mo_extpar_output_nc
     INTEGER                          :: ndims
     TYPE(dim_meta_info), ALLOCATABLE :: dim_list(:) !< dimensions for netcdf file
     TYPE(dim_meta_info), TARGET      :: dim_1d_icon(1:1)
-    TYPE(var_meta_info)              :: shadow_angle_meta, &   !< meta information for SHADOW_ANGLE
-         &                              swdir_cor_meta, &      !< meta information for SWDIR_COR
-         &                              terrain_normal_meta    !< meta information for TERRAIN_NORMAL
 
     REAL (KIND=wp), ALLOCATABLE      :: time(:)      !< time variable
     INTEGER (KIND=i4)                :: dataDate, &  !< date, for edition independent use of GRIB_API dataDate
@@ -1247,36 +1244,11 @@ MODULE mo_extpar_output_nc
     ! define meta information for various TOPO data related variables for netcdf output
     IF(l_radtopo) THEN
       CALL def_topo_meta(dim_1d_icon,itopo_type, igrid_type, diminfohor=dim_list)
+      IF (l_radtopo_subgrid) THEN
+        CALL def_radtopo_subgrid_meta(radtopo_dataset)
+      ENDIF
     ELSE
       CALL def_topo_meta(dim_1d_icon,itopo_type, igrid_type)
-    ENDIF
-
-    IF (l_radtopo .AND. l_radtopo_subgrid) THEN
-      skyview_topo_meta%data_set = radtopo_dataset
-
-      shadow_angle_meta%varname = 'SHADOW_ANGLE'
-      shadow_angle_meta%standard_name = '-'
-      shadow_angle_meta%long_name = 'elevation angles (complete shadow, full illumination, ' // &
-           &                        'half shadow) for subgrid shadow casting'
-      shadow_angle_meta%units = 'deg'
-      shadow_angle_meta%data_set = radtopo_dataset
-      shadow_angle_meta%comment = 'three elevation angles per azimuth (nang = nhori * 3), ' // &
-           &                      'the three angles have consecutive indices along nang'
-
-      swdir_cor_meta%varname = 'SWDIR_COR'
-      swdir_cor_meta%standard_name = '-'
-      swdir_cor_meta%long_name = 'correction factor for direct shortwave radiation'
-      swdir_cor_meta%units = '-'
-      swdir_cor_meta%data_set = radtopo_dataset
-      swdir_cor_meta%comment = '(num_nodes - 2; only for inner nodes) factors per azimuth ' // &
-           &                   '(nelem = nhori * (num_nodes - 2)), ' // &
-           &                   'the factors per azimuth have consecutive indices along nelem'
-
-      terrain_normal_meta%varname = 'TERRAIN_NORMAL'
-      terrain_normal_meta%standard_name = '-'
-      terrain_normal_meta%long_name = 'terrain normal averaged over subgrid cells (not normalised)'
-      terrain_normal_meta%units = '-'
-      terrain_normal_meta%data_set = radtopo_dataset
     ENDIF
 
     !  hh_topo_meta, fr_land_topo_meta, &
@@ -1830,6 +1802,8 @@ MODULE mo_extpar_output_nc
     CHARACTER(len=2)  :: hh
     CHARACTER(len=2)  :: minute
 
+    CHARACTER(len=8) :: hwsd_version
+
     ! define global attributes
 
     global_attributes(1)%attname = 'title'
@@ -1837,18 +1811,33 @@ MODULE mo_extpar_output_nc
 
     global_attributes(2)%attname = 'institution'
     global_attributes(2)%attributetext='Deutscher Wetterdienst'
-
     global_attributes(3)%attname = 'rawdata'
+
+    SELECT CASE (isoil_data)
+    CASE(FAO_data)
+      hwsd_version = ''
+    CASE(HWSD_data,HWSD_map)
+      hwsd_version = 'v1.1'
+    CASE(HWSDv2)
+      hwsd_version = 'v2.0'
+    END SELECT
+    
+    SELECT CASE(isoil_data)
+    CASE (FAO_data)
+      global_attributes(3)%attributetext=TRIM(lu_dataset)//', FAO DSMW'
+    CASE (HWSD_map, HWSD_data, HWSDv2)
+      global_attributes(3)%attributetext=TRIM(lu_dataset)//', HWSD '//TRIM(hwsd_version)
+    END SELECT
+
     SELECT CASE(itopo_type)
     CASE(1) ! topo_gl
-      global_attributes(3)%attributetext=TRIM(lu_dataset)//', FAO DSMW, GLOBE, Lake Database'
-      IF(isoil_data == HWSD_data) global_attributes(3)%attributetext=TRIM(lu_dataset)//', HWSD, GLOBE, Lake Database'
+      global_attributes(3)%attributetext=TRIM(lu_dataset)//', GLOBE, Lake Database'
     CASE(2) ! topo_aster
-      global_attributes(3)%attributetext=TRIM(lu_dataset)//', FAO DSMW, ASTER, Lake Database'
-      IF(isoil_data == HWSD_data) global_attributes(3)%attributetext=TRIM(lu_dataset)//', HWSD, ASTER, Lake Database'
+      global_attributes(3)%attributetext=TRIM(lu_dataset)//', ASTER, Lake Database'
     CASE(3) ! topo_merit
-      global_attributes(3)%attributetext=TRIM(lu_dataset)//', FAO DSMW, MERIT, Lake Database'
-      IF(isoil_data == HWSD_data) global_attributes(3)%attributetext=TRIM(lu_dataset)//', HWSD, MERIT, Lake Database'
+      global_attributes(3)%attributetext=TRIM(lu_dataset)//', MERIT, Lake Database'
+    CASE(4) ! topo_copernicus
+      global_attributes(3)%attributetext=TRIM(lu_dataset)//', COPERNICUS, Lake Database'
     END SELECT
 
 
@@ -1918,6 +1907,12 @@ MODULE mo_extpar_output_nc
         global_attributes(3)%attributetext=TRIM(lu_dataset)//', HWSD, MERIT, Lake Database'
       ELSE
         global_attributes(3)%attributetext=TRIM(lu_dataset)//', FAO DSMW, MERIT, Lake Database'
+      ENDIF
+    CASE(topo_copernicus)
+      IF (isoil_data >= HWSD_data) THEN
+        global_attributes(3)%attributetext=TRIM(lu_dataset)//', HWSD, COPERNICUS, Lake Database'
+      ELSE
+        global_attributes(3)%attributetext=TRIM(lu_dataset)//', FAO DSMW, COPERNICUS, Lake Database'
       ENDIF
     END SELECT
     global_attributes(4)%attname = 'note'
