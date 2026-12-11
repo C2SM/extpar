@@ -394,6 +394,16 @@ def setup_oro_namelist_cosmo(args):
         namelist['lscale_separation'] = ".FALSE."
         namelist['scale_sep_files'] = "'placeholder_file'"
         namelist['lsso_param'] = ".TRUE."
+    elif args['itopo_type'] == 4:
+        namelist.update(
+            compute_copernicus_tiles(lonmax=lonmax,
+                                     lonmin=lonmin,
+                                     latmax=latmax,
+                                     latmin=latmin,
+                                     lsgsl=args['lsgsl']))
+        namelist['lscale_separation'] = ".FALSE."
+        namelist['scale_sep_files'] = "'placeholder_file'"
+        namelist['lsso_param'] = ".TRUE."
 
     else:
         logging.error(f'Unknown itopo_type {args["itopo_type"]}')
@@ -490,6 +500,16 @@ def setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin):
                                 latmax=latmax,
                                 latmin=latmin,
                                 lsgsl=False))
+        namelist['lscale_separation'] = ".FALSE."
+        namelist['scale_sep_files'] = "'placeholder_file'"
+        namelist['lsso_param'] = ".TRUE."
+    elif args['itopo_type'] == 4:
+        namelist.update(
+            compute_copernicus_tiles(lonmax=lonmax,
+                                     lonmin=lonmin,
+                                     latmax=latmax,
+                                     latmin=latmin,
+                                     lsgsl=False))
         namelist['lscale_separation'] = ".FALSE."
         namelist['scale_sep_files'] = "'placeholder_file'"
         namelist['lsso_param'] = ".TRUE."
@@ -1029,6 +1049,64 @@ def compute_merit_tiles(lonmax: float, lonmin: float, latmax: float,
         for i in range(ilon_min, ilon_max + 1):
             name_tiles.append(
                 f"'{prefix_lat[j]}_{name_lat[j]}_{name_lon[i]}.nc' ")
+
+    namelist = {}
+    namelist['ntiles_column'] = ntiles_column
+    namelist['ntiles_row'] = ntiles_row
+    namelist['topo_files'] = name_tiles
+
+    if lsgsl:
+        namelist['sgsl_files'] = [
+            f"'S_ORO_{tile_nr}' " for tile_nr in range(0, len(name_tiles))
+        ]
+        namelist['lpreproc_oro'] = ".TRUE."
+
+    return namelist
+
+
+def compute_copernicus_tiles(lonmax: float, lonmin: float, latmax: float,
+                             latmin: float, lsgsl: bool) -> dict:
+
+    # Global coverage with 18 x 18 tiles of 20 deg (lon) x 10 deg (lat)
+    tile_size_lon, tile_size_lat = 20, 10
+    num_tiles_lon, num_tiles_lat = 18, 18
+
+    def lon_str(lon: int) -> str:
+        return f"E{lon:03d}" if lon >= 0 else f"W{-lon:03d}"
+
+    def lat_str(lat: int) -> str:
+        return f"N{lat:02d}" if lat >= 0 else f"S{-lat:02d}"
+
+    tiles_lon_west = [-180 + i * tile_size_lon for i in range(num_tiles_lon)]
+    tiles_lat_north = [90 - j * tile_size_lat for j in range(num_tiles_lat)]
+
+    # Select tiles covering the domain
+    ilon_min = 0
+    ilon_max = 0
+    ilat_min = 0
+    ilat_max = 0
+    for i, lon in enumerate(tiles_lon_west):
+        if lon < lonmin:
+            ilon_min = i
+        if lon < lonmax:
+            ilon_max = i
+    for j, lat in enumerate(tiles_lat_north):
+        if lat > latmin:
+            ilat_max = j
+        if lat > latmax:
+            ilat_min = j
+
+    ntiles_column = ilon_max - ilon_min + 1
+    ntiles_row = ilat_max - ilat_min + 1
+
+    name_tiles = []
+    for j in range(ilat_min, ilat_max + 1):
+        lat_n = tiles_lat_north[j]
+        name_lat = f"{lat_str(lat_n)}-{lat_str(lat_n - tile_size_lat)}"
+        for i in range(ilon_min, ilon_max + 1):
+            lon_w = tiles_lon_west[i]
+            name_lon = f"{lon_str(lon_w)}-{lon_str(lon_w + tile_size_lon)}"
+            name_tiles.append(f"'COPERNICUS_{name_lat}_{name_lon}.nc' ")
 
     namelist = {}
     namelist['ntiles_column'] = ntiles_column
