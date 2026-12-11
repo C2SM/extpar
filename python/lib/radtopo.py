@@ -127,7 +127,7 @@ def geometric_svf(
     Parameters
     ----------
     horizon : ndarray of float32 (num_cell, num_azim)
-        Terrain horizon angles [deg].
+        Terrain horizon angles [deg]
     scaling : int64
         Scaling exponent; (scaling + 1) is applied to sin(deg2rad(horizon))
 
