@@ -1251,7 +1251,6 @@ MODULE mo_extpar_output_nc
       CALL def_topo_meta(dim_1d_icon,itopo_type, igrid_type)
     ENDIF
 
-
     !  hh_topo_meta, fr_land_topo_meta, &
     !         stdh_topo_meta, theta_topo_meta, &
     !         aniso_topo_meta, slope_topo_meta, &
