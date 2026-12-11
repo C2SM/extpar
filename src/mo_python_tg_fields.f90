@@ -149,12 +149,7 @@ MODULE mo_python_tg_fields
        &                    crutemp(:,:,:), & !< cru climatological temperature , crutemp(ie,je,ke)
        &                    crutemp2(:,:,:), & !< cru climatological temperature , crutemp(ie,je,ke)
        &                    cruelev(:,:,:), & !< cru climatological temperature , cruelev(ie,je,ke)
- ! hihydrosoil
-       &                    hhs_alfa_top(:,:,:), & !< field for
-       &                    hhs_alfa_btm(:,:,:), & !< field for 
-       &                    hhs_crit_wilt_top(:,:,:), & !< field for
-       &                    hhs_crit_wilt_btm(:,:,:), & !< field for
-        ! albedo
+  ! albedo
        &                    alb_field_mom(:,:,:,:), & !< field for monthly mean albedo data (12 months)
        &                    alnid_field_mom(:,:,:,:), &
        &                    aluvd_field_mom(:,:,:,:), &

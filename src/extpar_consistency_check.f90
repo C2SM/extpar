@@ -573,7 +573,7 @@ PROGRAM extpar_consistency_check
        &                                           isoil_data, &
        &                                           ntiles_isa, &
        &                                           i, j ,k, t, & !< counter
-       &                                           jj, ii, & !< counter
+       &                                           jj, ii, kk, & !< counter
        &                                           n, &
        &                                           nloops, &
        &                                           nnb, & !< number of neighbor grid elements with common edge
@@ -621,7 +621,6 @@ PROGRAM extpar_consistency_check
        &                                           lsubtract_mean_slope = .FALSE., &
        &                                           l_use_isa =.FALSE., & !< flag if additional urban data are present
        &                                           l_use_ahf =.FALSE., & !< flag if additional urban data are present
-       &                                           l_use_hhs =.FALSE., & !< flag if additional HHS data are present
        &                                           l_use_hhs_KSAT =.FALSE., & !< flag if additional HHS data are present
        &                                           l_use_hhs_ALFA =.FALSE., & !< flag if additional HHS data are present
        &                                           l_use_hhs_N =.FALSE., & !< flag if additional HHS data are present
@@ -3421,6 +3420,63 @@ PROGRAM extpar_consistency_check
  END IF
 !----------------------------------------------------------------------------------------------  
   !-------------------------------------------------------------------------------
+!-------------------------------------------------------------------------
+  ! Iterative gap filling (Nearest Neighbor) for ocean points
+  !-------------------------------------------------------------------------
+  IF (igrid_type == igrid_icon) THEN
+    CALL logging%info( '')
+    CALL logging%info('Fill SST-Gaps (Nearest-Neighbor-Iteration)...')
+
+    DO t = 1, ntime_era
+      DO nloops = 1, 10  ! Iterative loops
+        DO k = 1, tg%ke
+          DO j = 1, tg%je
+            DO i = 1, tg%ie
+              ! Ocean point check AND invalid SST value (-1.E20_wp)
+              IF (fr_ocean_lu(i,j,k) > 0.05_wp .AND. sst_field(i,j,k,t) <= -1.E19_wp) THEN
+                
+                ! Neighbor in ICON grid
+                ne_je(:) = j
+                ne_ke(:) = k
+                ne_ie(:) = 0
+                nnb = icon_grid%nvertex_per_cell
+                
+                DO nv = 1, nnb
+                  n_index = icon_grid_region%cells%neighbor_index(i, nv)
+                  IF (n_index > 0) THEN
+                    ne_ie(nv) = n_index  
+                  END IF
+                END DO
+                
+                ! Valid value from neighbor
+                DO n = 1, nnb
+                  ii = ne_ie(n)
+                  jj = ne_je(n)
+                  kk = ne_ke(n)
+                  IF (ii >= 1 .AND. ii <= tg%ie) THEN
+                    IF (sst_field(ii,jj,kk,t) > -1.E19_wp) THEN
+                      sst_field(i,j,k,t) = sst_field(ii,jj,kk,t)
+                      EXIT
+                    END IF
+                  END IF
+                END DO
+                
+              END IF
+            END DO
+          END DO
+        END DO
+      END DO
+    END DO
+ END IF
+ 
+ ! Lower Boundary for Ocean temperature at -1.9 degC
+  DO t = 1, ntime_era
+    WHERE (fr_ocean_lu > 0.05_wp .AND. sst_field(:,:,:,t) > 0.0_wp .AND. sst_field(:,:,:,t) < 271.25_wp)
+      sst_field(:,:,:,t) = 271.25_wp
+    END WHERE
+  END DO
+
+
   !-------------------------------------------------------------------------------
 
   CALL logging%info( '')
