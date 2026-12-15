@@ -1,0 +1,6 @@
+&hiressoil_nml
+  raw_data_hiressoil_path     = './',
+  raw_data_hiressoil_filename = 'sand_0-30cm-5_25_40_60_crop.nc',
+  raw_data_hiressoil_varname  = 'sand',
+  hiressoil_output_file       = 'SAND_extpar_ICON_hiressoil.nc'
+/
