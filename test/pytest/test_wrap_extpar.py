@@ -968,9 +968,9 @@ def test_setup_oro_namelist_icon_globe():
         'num_nodes':
         7,
         'itype_scaling':
-        0,
+        2,
         'max_missing':
-        0.95,
+        0.9,
         'min_circ_cov':
         1,
         'nhori':
@@ -1068,11 +1068,11 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
         'nhori':
         24,
         'max_missing':
-        0.95,
+        0.9,
         'min_circ_cov':
         1,
         'itype_scaling':
-        0,
+        2,
     }
     assert setup_oro_namelist_icon(args, lonmax, lonmin, latmax,
                                    latmin) == expected_namelist
