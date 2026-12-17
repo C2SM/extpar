@@ -90,9 +90,9 @@ def main():
     lradtopo = config.get('lradtopo', False)
     nhori = config.get('nhori', 24)
     radtopo_radius = config.get('radtopo_radius', 40000.0)
-    max_missing = config.get('max_missing', 0.95)
+    max_missing = config.get('max_missing', 0.9)
     min_circ_cov = config.get('min_circ_cov', 1)
-    itype_scaling = config.get('itype_scaling', 0)
+    itype_scaling = config.get('itype_scaling', 2)
     num_nodes = config.get('num_nodes', 7)
     tcorr_lapse_rate = config.get('tcorr_lapse_rate', 0.0065)
     tcorr_offset = config.get('tcorr_offset', 0.0)
@@ -433,10 +433,10 @@ def setup_oro_namelist_cosmo(args):
     namelist['num_nodes'] = args['num_nodes']
 
     # not relevant for COSMO grid, but required for namelist
-    namelist['max_missing'] = 0.95
+    namelist['max_missing'] = 0.9
     namelist['min_circ_cov'] = 1
     namelist['radius'] = args['radtopo_radius']
-    namelist['itype_scaling'] = 0
+    namelist['itype_scaling'] = 2
 
     # &sgsl_raw_data
     namelist['raw_data_sgsl_path'] = args['raw_data_path']
@@ -544,10 +544,10 @@ def setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin):
 
     # only relevant if lradtopo=.TRUE., but needed for namelist
     namelist['nhori'] = args['nhori']
-    namelist['max_missing'] = args.get('max_missing', 0.95)
-    namelist['min_circ_cov'] = args.get('min_circ_cov', 1)
+    namelist['max_missing'] = args.get('max_missing')
+    namelist['min_circ_cov'] = args.get('min_circ_cov')
     namelist['radius'] = args['radtopo_radius']
-    namelist['itype_scaling'] = args.get('itype_scaling', 0)
+    namelist['itype_scaling'] = args.get('itype_scaling')
 
     return namelist
 
