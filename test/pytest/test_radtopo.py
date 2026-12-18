@@ -1086,7 +1086,7 @@ def test_compute_sw_dir_cor_agg_counts_not_upward(upward, num_expected):
     elev = np.linspace(0.0, 90.0, 19)
     _, illuminated, terrain_normal, num_not_upward = \
         radtopo._compute_sw_dir_cor_agg(tri_vert, tri_face, earth_centre,
-                                        north_pole, horizon, elev)
+                                        north_pole, horizon, elev, False)
     assert num_not_upward == num_expected
     # The sphere normal at the centroid tilts by ~3.3e-3 against the face
     np.testing.assert_allclose(terrain_normal,
@@ -1116,6 +1116,7 @@ def test_process_block_not_upward(upward):
         np.empty((1, 3), dtype=np.float32),
         np.empty((1, num_azim, 3), dtype=np.float32),
         np.empty((1, num_azim, num_nodes), dtype=np.float32),
+        False,  # subgrid_inc_area
     )
     if upward:
         radtopo.process_block(*args)
@@ -1225,7 +1226,7 @@ def test_compute_sw_dir_cor_agg_matches_reference():
     horizon[mask] = elev[rng.integers(1, 17, mask.sum())]
     sw_dir_cor, illuminated, _, num_not_upward = \
         radtopo._compute_sw_dir_cor_agg(tri_vert, tri_face, earth_centre,
-                                        north_pole, horizon, elev)
+                                        north_pole, horizon, elev, False)
     sw_dir_cor_ref, illuminated_ref = _sw_dir_cor_agg_reference(
         tri_vert, tri_face, earth_centre, north_pole, horizon, elev)
     assert num_not_upward == 0
@@ -1246,7 +1247,7 @@ def test_compute_sw_dir_cor_agg_horizon_on_elevation_angle():
     elev = np.linspace(0.0, 90.0, 19)  # 5 deg
     horizon = np.full((1, 8), elev[4], dtype=np.float32)  # 20 deg
     _, illuminated, _, _ = radtopo._compute_sw_dir_cor_agg(
-        tri_vert, tri_face, earth_centre, north_pole, horizon, elev)
+        tri_vert, tri_face, earth_centre, north_pole, horizon, elev, False)
     assert np.all(illuminated[:, :5] == 0)
     assert np.all(illuminated[:, 5:] == 1)
 
@@ -1270,6 +1271,100 @@ def test_compute_sw_dir_cor_agg_vertical_and_degenerate(tri_vert):
     horizon = np.zeros((1, 8), dtype=np.float32)
     elev = np.linspace(0.0, 90.0, 19)
     _, illuminated, _, num_not_upward = radtopo._compute_sw_dir_cor_agg(
-        tri_vert, tri_face, earth_centre, north_pole, horizon, elev)
+        tri_vert, tri_face, earth_centre, north_pole, horizon, elev, False)
     assert num_not_upward == 1
     assert np.any(illuminated[:, -1] == 0)
+
+
+def _local_terrain_mesh(height, length=1000.0, num_div=40):
+    """Triangulated terrain in a local frame (x: east, y: north, z: up) whose
+    origin lies on the Earth's surface; returns vertices, faces, Earth centre
+    and North Pole as expected by '_compute_sw_dir_cor_agg'."""
+    x = np.linspace(0.0, length, num_div + 1)
+    x_2d, y_2d = np.meshgrid(x, x, indexing='ij')
+    vert = np.column_stack(
+        (x_2d.ravel(), y_2d.ravel(), height(x_2d,
+                                            y_2d).ravel())).astype(np.float32)
+    faces = []
+    for i in range(num_div):
+        for j in range(num_div):
+            v00 = i * (num_div + 1) + j
+            v10 = v00 + num_div + 1
+            # counter-clockwise when viewed from above
+            faces += [(v00, v10, v10 + 1), (v00, v10 + 1, v00 + 1)]
+    earth_centre = np.array([0.0, 0.0, -RADIUS_EARTH], dtype=np.float32)
+    north_pole = np.array([0.0, RADIUS_EARTH, -RADIUS_EARTH], dtype=np.float32)
+    return vert, np.array(faces, dtype=np.uint32), earth_centre, north_pole
+
+
+def _fcor_terrain_normal(terrain_normal, azim, elev):
+    """Correction factor from terrain normal (as 'compute_fcor_tn' in ICON)"""
+    azim_rad, elev_rad = np.meshgrid(np.deg2rad(azim),
+                                     np.deg2rad(elev),
+                                     indexing='ij')
+    sun = np.stack((np.cos(elev_rad) * np.sin(azim_rad),
+                    np.cos(elev_rad) * np.cos(azim_rad), np.sin(elev_rad)))
+    dot_prod = np.tensordot(terrain_normal, sun, axes=1)
+    return np.maximum(0.0, dot_prod / sun[2])
+
+
+def test_compute_sw_dir_cor_agg_tilted_plane_inc_area():
+    grad_x, grad_y = 0.3, -0.5
+    vert, faces, earth_centre, north_pole = _local_terrain_mesh(
+        lambda x, y: grad_x * x + grad_y * y)
+    num_azim = 24
+    horizon = np.zeros((faces.shape[0], num_azim), dtype=np.float32)
+    elev = np.linspace(0.0, 90.0, 361)
+    sw_dir_cor, _, terrain_normal, _ = radtopo._compute_sw_dir_cor_agg(
+        vert, faces, earth_centre, north_pole, horizon, elev, True)
+    # area-weighted terrain normal: (-dh/dx, -dh/dy, 1)
+    np.testing.assert_allclose(terrain_normal, [-grad_x, -grad_y, 1.0],
+                               atol=1e-3)
+    # consistent with correction factor computed from terrain normal
+    azim = np.arange(0.0, 360.0, 360.0 / num_azim)
+    np.testing.assert_allclose(sw_dir_cor[:, 1:],
+                               _fcor_terrain_normal(terrain_normal, azim,
+                                                    elev[1:]),
+                               atol=1e-4)
+
+
+def test_compute_sw_dir_cor_agg_energy_conservation_inc_area():
+    # periodic ridges without mean slope (true area ca. 1.6 x horizontal area)
+    amplitude, wavelength = 150.0, 500.0
+    vert, faces, earth_centre, north_pole = _local_terrain_mesh(
+        lambda x, y: amplitude * np.sin(2.0 * np.pi * x / wavelength))
+    num_azim = 24
+    horizon = np.zeros((faces.shape[0], num_azim), dtype=np.float32)
+    elev = np.linspace(0.0, 90.0, 361)
+    sw_dir_cor, _, terrain_normal, _ = radtopo._compute_sw_dir_cor_agg(
+        vert, faces, earth_centre, north_pole, horizon, elev, True)
+    np.testing.assert_allclose(terrain_normal, [0.0, 0.0, 1.0], atol=1e-3)
+    # sun above steepest slope -> no self-shading -> intercepted direct flux
+    # per horizontal area equals the flux on a flat surface
+    slope_max = np.rad2deg(np.arctan(amplitude * 2.0 * np.pi / wavelength))
+    np.testing.assert_allclose(sw_dir_cor[:, elev > slope_max + 1.0],
+                               1.0,
+                               atol=1e-3)
+
+
+def test_compute_sw_dir_cor_agg_no_area():
+    # 'subgrid_inc_area' = False: arithmetic mean over triangles (all
+    # triangles of the test mesh have the same horizontally projected area)
+    amplitude, wavelength = 150.0, 500.0
+    vert, faces, earth_centre, north_pole = _local_terrain_mesh(
+        lambda x, y: amplitude * np.sin(2.0 * np.pi * x / wavelength))
+    num_azim = 24
+    horizon = np.zeros((faces.shape[0], num_azim), dtype=np.float32)
+    elev = np.linspace(0.0, 90.0, 361)
+    sw_dir_cor, _, terrain_normal, _ = radtopo._compute_sw_dir_cor_agg(
+        vert, faces, earth_centre, north_pole, horizon, elev, False)
+    pts = vert[faces].astype(np.float64)
+    normal = np.cross(pts[:, 2] - pts[:, 1], pts[:, 0] - pts[:, 1])
+    normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+    np.testing.assert_allclose(terrain_normal, normal.mean(axis=0), atol=1e-4)
+    # without self-shading, the correction factor equals the mean cosine of
+    # the slope angle (< 1.0: surface area of sloped terrain not considered)
+    slope_max = np.rad2deg(np.arctan(amplitude * 2.0 * np.pi / wavelength))
+    np.testing.assert_allclose(sw_dir_cor[:, elev > slope_max + 1.0],
+                               normal[:, 2].mean(),
+                               atol=1e-3)

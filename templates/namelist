@@ -104,4 +104,5 @@ input_radtopo = {
     'radius': @RADIUS@,
     'radtopo_buffer_file': '@RADTOPO_BUFFER_FILE@',
     'num_nodes': @NUM_NODES@,
+    'subgrid_inc_area': @SUBGRID_INC_AREA@,
 }

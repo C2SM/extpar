@@ -293,6 +293,7 @@ elif iradtopo["iradtopo_type"] == 3:
     num_azim = iradtopo["nhori"]
     dist_search = float(iradtopo["radius"])  # horizon search distance [m]
     num_nodes = iradtopo.get("num_nodes", 7)
+    subgrid_inc_area = bool(iradtopo.get("subgrid_inc_area", False))
 
     if num_nodes < 5:
         error_message = "Minimal allowed value for 'num_nodes' is 5"
@@ -641,6 +642,7 @@ elif iradtopo["iradtopo_type"] == 3:
             terrain_normal_all,
             elev_shadow_all,
             sw_dir_cor_sparse_all,
+            subgrid_inc_area,
         )
         del horizon, svf, svf_agg, faces_child_sel
 

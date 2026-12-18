@@ -889,6 +889,7 @@ def interp_bilinear(
     float32[:],
     float32[:, :],
     float64[:],
+    boolean,
 ),
       cache=True)
 def _compute_sw_dir_cor_agg(
@@ -898,11 +899,20 @@ def _compute_sw_dir_cor_agg(
     north_pole,
     horizon,
     elev,
+    subgrid_inc_area,
 ):
     """
     Compute direct shortwave correction factors and fractional illumination
     for a hemisphere, aggregated over all passed triangles. Additionally, the
     averaged terrain normal is returned.
+
+    If 'subgrid_inc_area' is True, correction factors and terrain normal are
+    weighted by the true (sloped) triangle area and normalised by the sum of
+    the triangle areas projected on the local horizontal plane. The correction
+    factor thus describes the direct shortwave flux per unit horizontal area
+    (i.e. the larger surface area of sloped terrain is considered) and is
+    energy conserving. If 'subgrid_inc_area' is False, all triangles are
+    weighted equally.
 
     Parameters
     ----------
@@ -919,15 +929,17 @@ def _compute_sw_dir_cor_agg(
         Terrain horizon of the considered triangles [deg]
     elev : ndarray of float64 (num_elev)
         Elevation angles, strictly ascending from 0.0 to 90.0 [deg]
+    subgrid_inc_area : bool
+        Consider surface area of sloped terrain (area-weighted aggregation)
 
     Returns
     -------
     sw_dir_cor : ndarray of float64 (num_azim, num_elev)
-        Averaged direct shortwave correction factor [-]
+        Aggregated direct shortwave correction factor [-]
     illuminated : ndarray of uint32 (num_azim, num_elev)
         Number of illuminated triangles [-]
     terrain_normal : ndarray of float64 (3)
-        Averaged terrain normal (not normalised) [-]
+        Aggregated terrain normal (not normalised) [-]
     num_not_upward : int64
         Number of triangles whose normal has no positive local up component,
         including degenerate triangles with a NaN normal. A downward-facing
@@ -935,14 +947,16 @@ def _compute_sw_dir_cor_agg(
         degenerate triangle is not lit at the zenith for every azimuth, which
         '_get_elev_shadow' requires. If it is non-zero, 'sw_dir_cor' and
         'illuminated' are meaningless
-
     Notes
     -----
     - The below code guarantees the following conditions:
       - np.all(sw_dir_cor[:, 0] == 0.0)
       - np.all(illuminated[:, 0] == 0)
       - Range of 'sw_dir_cor'-values:
-        [0.0, 1.0 / np.sin(np.deg2rad(elev[1]))]
+        [0.0, 1.0 / np.sin(np.deg2rad(elev[1]))] without 'subgrid_inc_area';
+        with 'subgrid_inc_area', individual triangle contributions are
+        additionally scaled by 1.0 / cos(slope) and thus not bounded by this
+        value. In both cases, values are limited later by 'sw_dir_cor_agg_max'.
     - Strictly speaking, the spatial averaging of 'sw_dir_cor', 'illuminated'
       and 'terrain_normal' is not correct because these quantities are all
       computed in slightly different reference systems (local ENU coordinates).
@@ -958,7 +972,7 @@ def _compute_sw_dir_cor_agg(
 
     num_azim = horizon.shape[1]
     num_elev = elev.size
-    area_factor = 1.0  # currently constant
+    weight_sum = 0.0
     sw_dir_cor = np.zeros((num_azim, num_elev), dtype=np.float64)
     illuminated = np.zeros((num_azim, num_elev), dtype=np.uint32)
     terrain_normal = np.zeros(3, dtype=np.float64)
@@ -992,17 +1006,27 @@ def _compute_sw_dir_cor_agg(
         # Triangle face normal (global ENU coordinates)
         tri_normal = np.cross(vert_2 - vert_1, vert_0 - vert_1)
         # points 'upward' for counter-clockwise oriented triangles
-        tri_normal /= np.linalg.norm(tri_normal)  # [-]
+        tri_normal_len = np.linalg.norm(tri_normal)
+        area_true = 0.5 * np.float64(tri_normal_len)  # sloped area [m2]
+        tri_normal /= tri_normal_len  # [-]
 
         # Triangle face normal (local ENU coordinates)
         tri_normal_x = np.dot(east_dir, tri_normal)
         tri_normal_y = np.dot(north_dir, tri_normal)
-        tri_normal_z = np.dot(sphere_normal, tri_normal)
-        terrain_normal[0] += tri_normal_x
-        terrain_normal[1] += tri_normal_y
-        terrain_normal[2] += tri_normal_z
+        tri_normal_z = np.dot(sphere_normal, tri_normal)  # cos(slope)
         if not (tri_normal_z > 0.0):  # also catches NaN
             num_not_upward += 1
+
+        # Weight of triangle: true (sloped) area or 1.0
+        if subgrid_inc_area:
+            weight = area_true  # [m2]
+            weight_sum += area_true * tri_normal_z  # projected area [m2]
+        else:
+            weight = 1.0
+            weight_sum += 1.0
+        terrain_normal[0] += weight * tri_normal_x
+        terrain_normal[1] += weight * tri_normal_y
+        terrain_normal[2] += weight * tri_normal_z
 
         # Loop through sun azimuth angles and register the triangle at its
         # first illuminated elevation angle
@@ -1033,10 +1057,9 @@ def _compute_sw_dir_cor_agg(
 
             idx_first = idx_hi
             illuminated[idx_azim, idx_first] += np.uint32(1)
-            sum_normal_h[idx_azim,
-                         idx_first] += (azim_sin[idx_azim] * tri_normal_x +
-                                        azim_cos[idx_azim] * tri_normal_y)
-            sum_normal_z[idx_azim, idx_first] += tri_normal_z
+            sum_normal_h[idx_azim, idx_first] += weight * (azim_sin[idx_azim] * tri_normal_x +
+                                                        azim_cos[idx_azim] * tri_normal_y)
+            sum_normal_z[idx_azim, idx_first] += weight * tri_normal_z
 
     # A triangle stays illuminated above its first illuminated elevation
     # angle, so cumulative sums over the elevation angle give the totals
@@ -1052,12 +1075,13 @@ def _compute_sw_dir_cor_agg(
     # sw_dir_cor[:, 0] stays 0.0 because no triangle is illuminated there
     elev_cot = elev_cos[1:] / elev_sin[1:]
     sw_dir_cor[:, 1:] = np.maximum(
-        area_factor * (elev_cot * sum_normal_h[:, 1:] + sum_normal_z[:, 1:]),
+        (elev_cot * sum_normal_h[:, 1:] + sum_normal_z[:, 1:]),
         0.0)  # clip rounding errors below 0.0
 
-    # Average shortwave correction factors and terrain normal
-    sw_dir_cor /= float(num_tri)
-    terrain_normal /= float(num_tri)
+    # Normalise weighted sums (by total horizontally projected area or by
+    # number of triangles)
+    sw_dir_cor /= weight_sum
+    terrain_normal /= weight_sum
 
     return sw_dir_cor, illuminated, terrain_normal, num_not_upward
 
@@ -1243,6 +1267,7 @@ def _compress_sw_dir_cor(
         float32[:, :],  # terrain_normal_all
         float32[:, :, :],  # elev_shadow_all
         float32[:, :, :],  # sw_dir_cor_sparse_all
+        boolean,  # subgrid_inc_area
     ),
     parallel=True,
     cache=True)
@@ -1261,6 +1286,7 @@ def process_block(
     terrain_normal_all,
     elev_shadow_all,
     sw_dir_cor_sparse_all,
+    subgrid_inc_area,
 ):
     """
     Parallel block processing of parent grid cells. First, spatially aggregated
@@ -1299,6 +1325,8 @@ def process_block(
     sw_dir_cor_sparse_all : ndarray of float32
                             (num_parent, num_azim, num_nodes) (output)
         Compressed direct shortwave correction factor [-]
+    subgrid_inc_area : bool
+        Consider surface area of sloped terrain (area-weighted aggregation)
     """
     num_parent = slice_loc_parent[1] - slice_loc_parent[0]
     num_azim = horizon.shape[1]
@@ -1349,9 +1377,9 @@ def process_block(
                 north_pole,
                 horizon[idx_loc_start:idx_loc_stop, :],
                 elev,
+                subgrid_inc_area,
             )
         not_upward[idx_parent_rel] = num_not_upward > 0
-
         idx_parent = slice_loc_parent[0] + idx_parent_rel
         terrain_normal_all[idx_parent, :] = terrain_normal
 

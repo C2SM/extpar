@@ -94,18 +94,49 @@ def main():
     min_circ_cov = config.get('min_circ_cov', 1)
     itype_scaling = config.get('itype_scaling', 0)
     num_nodes = config.get('num_nodes', 7)
+    subgrid_inc_area = config.get('subgrid_inc_area', False)
     tcorr_lapse_rate = config.get('tcorr_lapse_rate', 0.0065)
     tcorr_offset = config.get('tcorr_offset', 0.0)
 
-    generate_external_parameters(
-        igrid_type, args.input_grid, iaot_type, ilu_type, ialb_type,
-        isoil_type, itopo_type, iradtopo_type, it_cl_type, iera_type,
-        iemiss_type, icdnc_type, ilookup_table_lu, enable_cdnc, enable_edgar,
-        enable_art, enable_gfasclim, use_array_cache, nhori, radtopo_radius,
-        max_missing, min_circ_cov, itype_scaling, num_nodes, tcorr_lapse_rate,
-        tcorr_offset, args.raw_data_path, args.run_dir, args.account,
-        args.host, args.no_batch_job, lurban, l_terra_urb, lsgsl, lfilter_oro,
-        l_use_corine, infill_corine, lradtopo)
+    generate_external_parameters(igrid_type,
+                                 args.input_grid,
+                                 iaot_type,
+                                 ilu_type,
+                                 ialb_type,
+                                 isoil_type,
+                                 itopo_type,
+                                 iradtopo_type,
+                                 it_cl_type,
+                                 iera_type,
+                                 iemiss_type,
+                                 icdnc_type,
+                                 ilookup_table_lu,
+                                 enable_cdnc,
+                                 enable_edgar,
+                                 enable_art,
+                                 enable_gfasclim,
+                                 use_array_cache,
+                                 nhori,
+                                 radtopo_radius,
+                                 max_missing,
+                                 min_circ_cov,
+                                 itype_scaling,
+                                 num_nodes,
+                                 tcorr_lapse_rate,
+                                 tcorr_offset,
+                                 args.raw_data_path,
+                                 args.run_dir,
+                                 args.account,
+                                 args.host,
+                                 args.no_batch_job,
+                                 lurban,
+                                 l_terra_urb,
+                                 lsgsl,
+                                 lfilter_oro,
+                                 l_use_corine,
+                                 infill_corine,
+                                 lradtopo,
+                                 subgrid_inc_area=subgrid_inc_area)
 
 
 def generate_external_parameters(igrid_type,
@@ -145,7 +176,8 @@ def generate_external_parameters(igrid_type,
                                  lfilter_oro=False,
                                  l_use_corine=False,
                                  infill_corine=False,
-                                 lradtopo=False):
+                                 lradtopo=False,
+                                 subgrid_inc_area=False):
 
     # initialize logger
     logging.basicConfig(level=logging.INFO, format='%(message)s')
@@ -183,6 +215,7 @@ def generate_external_parameters(igrid_type,
         'min_circ_cov': min_circ_cov,
         'itype_scaling': itype_scaling,
         'num_nodes': num_nodes,
+        'subgrid_inc_area': subgrid_inc_area,
         'tcorr_lapse_rate': tcorr_lapse_rate,
         'tcorr_offset': tcorr_offset,
         'lsgsl': lsgsl,
@@ -431,6 +464,7 @@ def setup_oro_namelist_cosmo(args):
     namelist['iradtopo_type'] = args['iradtopo_type']
     namelist['radtopo_buffer_file'] = 'radtopo_buffer.nc'
     namelist['num_nodes'] = args['num_nodes']
+    namelist['subgrid_inc_area'] = bool(args.get('subgrid_inc_area', False))
 
     # not relevant for COSMO grid, but required for namelist
     namelist['max_missing'] = 0.95
@@ -541,6 +575,7 @@ def setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin):
     namelist['iradtopo_type'] = args['iradtopo_type']
     namelist['radtopo_buffer_file'] = 'radtopo_buffer.nc'
     namelist['num_nodes'] = args['num_nodes']
+    namelist['subgrid_inc_area'] = bool(args.get('subgrid_inc_area', False))
 
     # only relevant if lradtopo=.TRUE., but needed for namelist
     namelist['nhori'] = args['nhori']

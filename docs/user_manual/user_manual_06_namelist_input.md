@@ -148,11 +148,12 @@ The entries are only used by the Python module `extpar_radtopo_to_buffer` (`irad
 
 ### DICT `input_radtopo` (namelist.py)
 
-Depending on `iradtopo_type`, the radiation topography parameters are computed either by a Fortran or a Python routine. This is why a dictionary-style radtopo namelist is also provided. The entries `lradtopo`, `iradtopo_type`, `nhori`, `radius`, `itype_scaling` and `radtopo_buffer_file` are identical to the ones in `NAMELIST /radtopo/` above. The following entry is only used by the Python module `extpar_radtopo_to_buffer`:
+Depending on `iradtopo_type`, the radiation topography parameters are computed either by a Fortran or a Python routine. This is why a dictionary-style radtopo namelist is also provided. The entries `lradtopo`, `iradtopo_type`, `nhori`, `radius`, `itype_scaling` and `radtopo_buffer_file` are identical to the ones in `NAMELIST /radtopo/` above. The following entries are only used by the Python module `extpar_radtopo_to_buffer`:
 
 | **Parameter**    | **Type**   | **Default**   | **Unit**   | **Description**                                                                 |
 | ---------------- | ---------- | ------------- | ---------- | ------------------------------------------------------------------------------- |
 | num_nodes        | integer    | 7             | -          | **Icon-only:** Number of total interpolation nodes for sub-grid direct shortwave radiation correction factors (only used for `iradtopo_type` = 3, minimal value: 5). |
+| subgrid_inc_area | logical    | False         | -          | **Icon-only:** Consider the larger surface area of sloped terrain for the sub-grid direct shortwave radiation correction factors and terrain normal (area-weighted aggregation over sub-grid triangles, energy conserving per unit horizontal area). If False, all sub-grid triangles are weighted equally (only used for `iradtopo_type` = 3). |
 
 ### NAMELIST /scale_separated_raw_data/ (INPUT_SCALE_SEP) {#namelist-scale_separated_raw_data-input_scale_sep .unnumbered}
 

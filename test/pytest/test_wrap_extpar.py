@@ -967,6 +967,8 @@ def test_setup_oro_namelist_icon_globe():
         'radtopo_buffer.nc',
         'num_nodes':
         7,
+        'subgrid_inc_area':
+        False,
         'itype_scaling':
         0,
         'max_missing':
@@ -1063,6 +1065,8 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
         'radtopo_buffer.nc',
         'num_nodes':
         7,
+        'subgrid_inc_area':
+        False,
         'radius':
         60000.0,
         'nhori':
