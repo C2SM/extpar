@@ -1057,8 +1057,10 @@ def _compute_sw_dir_cor_agg(
 
             idx_first = idx_hi
             illuminated[idx_azim, idx_first] += np.uint32(1)
-            sum_normal_h[idx_azim, idx_first] += weight * (azim_sin[idx_azim] * tri_normal_x +
-                                                        azim_cos[idx_azim] * tri_normal_y)
+            sum_normal_h[
+                idx_azim,
+                idx_first] += weight * (azim_sin[idx_azim] * tri_normal_x +
+                                        azim_cos[idx_azim] * tri_normal_y)
             sum_normal_z[idx_azim, idx_first] += weight * tri_normal_z
 
     # A triangle stays illuminated above its first illuminated elevation
