@@ -773,12 +773,12 @@ The variables for the raw soil data are read from the namelist
 data files and two switches to decide whether the FAO or the HWSD data
 should be used. The integer
 switch *isoil_data* determines the raw data and processing used: 1 for
-FAO, 2 for the HWSD data-set[^6], 3 for the use of HWSD data with
+FAO, 2 for the HWSD v1.1 data-set[^6], 3 for the use of HWSD v1.1 data with
 mapping to TERRA soil types and 4 for HWSD v2.0 (raw data
 already mapped to TERRA soil types).
 Additionally, the names of the buffer files are specified. Be aware that
-a change of the integer switch from FAO to HWSD requires also the manual
-replacement of the raw data file names in the namelist.
+a change of the integer switch from FAO to HWSD and from HWSD v1.1 to v2.0 
+requires also the manual replacement of the raw data file names in the namelist.
 
 After reading the namelist, a check is made on the production of subsoil
 characteristics. This is only supported for HWSD data, and a warning is

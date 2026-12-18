@@ -280,7 +280,7 @@ Depending on `iradtopo_type`, the radiation topography parameters are computed e
 
 | Parameter | Type | Default | Unit | Description |
 |-----------|------|---------|------|-------------|
-| `isoil_data` | integer | | | Switch to choose between raw soil data <br> 1: FAO <br> 2: HWSD <br> 3: HWSD with terra mapping |
+| `isoil_data` | integer | | | Switch to choose between raw soil data <br> 1: FAO <br> 2: HWSD v1.1 <br> 3: HWSD v1.1 with Terra mapping <br> 4: HWSD v2.0 with Terra mapping |
 | `raw_data_soil_path` | character | | | Path to soil raw data |
 | `raw_data_soil_filename` | character | | | Filename of soil raw data |
 
