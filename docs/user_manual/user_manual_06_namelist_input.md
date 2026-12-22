@@ -143,7 +143,7 @@ The entries are only used by the Python module `extpar_radtopo_to_buffer` (`irad
 | radius           | integer    | 40000         | m          | **Icon-only:** Radial distance considered for computation of horizon            |
 | min_circ_cov     | integer    | 1             | -          | **Icon-only:** Number of gridcells to be skipped at circumference of circle. A value of 1 considers all points, whereas a value of 5 only consider every fifth point at the circumference. Note that the effect of this switch is dependent on the resolution of the grid as well on the radius choosen. |
 | max_missing      | real       | 0.9           | -          | **Icon-only:** Upper limit for fraction of missingness for the horizon parameter. Grid-cells with values above will be set to 0. |
-| itype_scaling    | integer    | 2             | -          | **Icon-only:** Power of the caling factor *SIN(horizon-angle)* applied to the geometric skyview factor to account for the anisotropic nature of longwave radiation. |
+| itype_scaling    | integer    | 2             | -          | **Icon-only:** Power of the scaling factor *SIN(horizon-angle)* applied to the geometric skyview factor to account for the anisotropic nature of longwave radiation. |
 | radtopo_buffer_file | character | 'radtopo_buffer.nc' |   | **Icon-only:** Name of the buffer file with the radiation topography parameters computed by the Python module `extpar_radtopo_to_buffer` (`iradtopo_type` 2 and 3). |
 
 ### DICT `input_radtopo` (namelist.py)

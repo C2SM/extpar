@@ -893,6 +893,9 @@ def test_setup_oro_namelist_icon_globe():
         'iradtopo_type': 1,
         'nhori': 24,
         'radtopo_radius': 40000.0,
+        "max_missing": 0.9,
+        "min_circ_cov": 1,
+        "itype_scaling": 2,
         'num_nodes': 7
     }
     lonmax, lonmin, latmax, latmin = 180.0, -180.0, 90.0, -90.0
@@ -968,9 +971,9 @@ def test_setup_oro_namelist_icon_globe():
         'num_nodes':
         7,
         'itype_scaling':
-        0,
+        2,
         'max_missing':
-        0.95,
+        0.9,
         'min_circ_cov':
         1,
         'nhori':
@@ -990,6 +993,9 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
         'iradtopo_type': 1,
         'nhori': 24,
         'radtopo_radius': 60000.0,
+        "max_missing": 0.9,
+        "min_circ_cov": 1,
+        "itype_scaling": 2,
         'num_nodes': 7
     }
     lonmax = 30.0
@@ -1068,11 +1074,11 @@ def test_setup_oro_namelist_icon_merit_lradtopo():
         'nhori':
         24,
         'max_missing':
-        0.95,
+        0.9,
         'min_circ_cov':
         1,
         'itype_scaling':
-        0,
+        2,
     }
     assert setup_oro_namelist_icon(args, lonmax, lonmin, latmax,
                                    latmin) == expected_namelist
@@ -1213,6 +1219,9 @@ def test_all_placeholders_replaced_icon(tmp_dir, icon_grid):
         "use_array_cache": False,
         "nhori": 24,
         "radtopo_radius": 40000.0,
+        "max_missing": 0.9,
+        "min_circ_cov": 1,
+        "itype_scaling": 2,
         "num_nodes": 7,
         'tcorr_lapse_rate': 0.0065,
         'tcorr_offset': 0.0,
