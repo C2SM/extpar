@@ -299,10 +299,13 @@ def setup_oro_namelist(args):
         return setup_oro_namelist_cosmo(args)
     else:
         tg = IconGrid(args['input_grid'])
-        lonmax = np.amax(tg.lons)
-        lonmin = np.amin(tg.lons)
-        latmin = np.amin(tg.lats)
-        latmax = np.amax(tg.lats)
+        # safety margin (tiles do not cover full range specified in tile name,
+        # considers poleward bulge of great-circle cell edges)
+        margin = 0.02  # [deg]
+        lonmax = min(np.amax(tg.vlons) + margin, 180.0)
+        lonmin = max(np.amin(tg.vlons) - margin, -180.0)
+        latmax = min(np.amax(tg.vlats) + margin, 90.0)
+        latmin = max(np.amin(tg.vlats) - margin, -90.0)
         return setup_oro_namelist_icon(args, lonmax, lonmin, latmax, latmin)
 
 
