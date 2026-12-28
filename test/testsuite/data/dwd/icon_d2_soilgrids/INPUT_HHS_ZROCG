@@ -1,0 +1,6 @@
+&hiressoil_nml
+  raw_data_hiressoil_path     = './',
+  raw_data_hiressoil_filename = 'zrocg_0-30cm-5_25_40_60_crop.nc',
+  raw_data_hiressoil_varname  = 'zrocg',
+  hiressoil_output_file       = 'ZROCG_extpar_ICON_hiressoil.nc'
+/
