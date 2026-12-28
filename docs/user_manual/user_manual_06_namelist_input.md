@@ -88,7 +88,7 @@ The COSMO grid is defined by a rotated latlon-grid.
 
 | **Parameter**                | **Type**    | **Default**                        | **Unit**   | **Description**                                                                 |
 | ---------------------------- | ----------- | ---------------------------------- | ---------- | --------------------------------------------------------------------------------|
-| itopo_type                   | integer     |                                    |            | switch to choose an orography raw data set <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA      |
+| itopo_type                   | integer     |                                    |            | switch to choose an orography raw data set <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA <br> 4: Copernicus      |
 | lsso_param                   | logical     |                                    |            | switch to choose if SSO parameters should be generated or not                   |
 | raw_data_orography_path      | character   |                                    |            | path to orography raw data                                                      |
 | ntiles_column                | integer     | GLOBE: 4 ASTER, MERIT/REMA: x      |            | number of tile columns of desired region                                        |
@@ -116,7 +116,7 @@ The entries are only used by the Python module `extpar_radtopo_to_buffer` (`irad
 
 | **Parameter**             | **Type**    | **Default**   | **Unit**   | **Description**                                                                 |
 | ------------------------- | ----------- | ------------- | ---------- | --------------------------------------------------------------------------------|
-| itopo_type                | integer     |               |            | switch to choose an orography raw data set (same as `itopo_type` in `/orography_raw_data/`) <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA <br> GLOBE is not supported for `iradtopo_type` = 3 |
+| itopo_type                | integer     |               |            | switch to choose an orography raw data set (same as `itopo_type` in `/orography_raw_data/`) <br> 1: GLOBE <br> 2: ASTER <br> 3: MERIT/REMA <br> 4: Copernicus <br> GLOBE is not supported for `iradtopo_type` = 3 |
 | orography_buffer_file     | character   |               |            | name of orography buffer file (same as `orography_buffer_file` in `/orography_io_extpar/`), from which the grid-scale topography is read, only used for `iradtopo_type` = 2 |
 | raw_data_path             | character   |               |            | path to orography raw data (same as `raw_data_orography_path` in `/orography_raw_data/`), only used for `iradtopo_type` = 3 |
 
@@ -145,7 +145,7 @@ The entries are only used by the Python module `extpar_radtopo_to_buffer` (`irad
 | radius           | integer    | 40000         | m          | **Icon-only:** Radial distance considered for computation of horizon            |
 | min_circ_cov     | integer    | 1             | -          | **Icon-only:** Number of gridcells to be skipped at circumference of circle. A value of 1 considers all points, whereas a value of 5 only consider every fifth point at the circumference. Note that the effect of this switch is dependent on the resolution of the grid as well on the radius choosen. |
 | max_missing      | real       | 0.9           | -          | **Icon-only:** Upper limit for fraction of missingness for the horizon parameter. Grid-cells with values above will be set to 0. |
-| itype_scaling    | integer    | 2             | -          | **Icon-only:** Power of the caling factor *SIN(horizon-angle)* applied to the geometric skyview factor to account for the anisotropic nature of longwave radiation. |
+| itype_scaling    | integer    | 2             | -          | **Icon-only:** Power of the scaling factor *SIN(horizon-angle)* applied to the geometric skyview factor to account for the anisotropic nature of longwave radiation. |
 | radtopo_buffer_file | character | 'radtopo_buffer.nc' |   | **Icon-only:** Name of the buffer file with the radiation topography parameters computed by the Python module `extpar_radtopo_to_buffer` (`iradtopo_type` 2 and 3). |
 
 ### DICT `input_radtopo` (namelist.py)
@@ -282,7 +282,7 @@ Depending on `iradtopo_type`, the radiation topography parameters are computed e
 
 | Parameter | Type | Default | Unit | Description |
 |-----------|------|---------|------|-------------|
-| `isoil_data` | integer | | | Switch to choose between raw soil data <br> 1: FAO <br> 2: HWSD <br> 3: HWSD with terra mapping |
+| `isoil_data` | integer | | | Switch to choose between raw soil data <br> 1: FAO <br> 2: HWSD v1.1 <br> 3: HWSD v1.1 with Terra mapping <br> 4: HWSD v2.0 with Terra mapping |
 | `raw_data_soil_path` | character | | | Path to soil raw data |
 | `raw_data_soil_filename` | character | | | Filename of soil raw data |
 

@@ -42,7 +42,15 @@
   </test>
 
   <test name="icon_ch1_rtsg" type="mch">
-    <description>MERIT input, icon_ch1 (small), iradtopo_type = 3 </description>
+    <description>Copernicus input, icon_ch1 (small), iradtopo_type = 3 </description>
+    <checker>existence_extpar_out.sh</checker>
+    <checker>tolerance_check_cdo.py</checker>
+  </test>
+
+<!-- ******* CLM ******* -->
+
+  <test name="icon_12km" type="clm">
+    <description>ICON-CLM 12km (Germany011), MERIT/GLOBE/HWSDv2 </description>
     <checker>existence_extpar_out.sh</checker>
     <checker>tolerance_check_cdo.py</checker>
   </test>
