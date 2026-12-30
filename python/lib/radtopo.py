@@ -947,6 +947,7 @@ def _compute_sw_dir_cor_agg(
         degenerate triangle is not lit at the zenith for every azimuth, which
         '_get_elev_shadow' requires. If it is non-zero, 'sw_dir_cor' and
         'illuminated' are meaningless
+
     Notes
     -----
     - The below code guarantees the following conditions:
